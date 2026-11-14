@@ -1,0 +1,12 @@
+spring:
+  docker:
+    compose:
+      enabled: false
+
+app:
+  rate-limit:
+    enabled: false
+  storage:
+    local-dir: ./target/test-uploads
+  sync:
+    enabled: false

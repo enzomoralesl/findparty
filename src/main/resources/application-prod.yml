@@ -1,0 +1,43 @@
+spring:
+  datasource:
+    url: ${DATABASE_URL}
+    username: ${DATABASE_USERNAME}
+    password: ${DATABASE_PASSWORD}
+
+logging:
+  structured:
+    format:
+      console: ecs
+
+management:
+  server:
+    port: 8081
+
+springdoc:
+  api-docs:
+    enabled: ${APP_DOCS_ENABLED:false}
+  swagger-ui:
+    enabled: ${APP_DOCS_ENABLED:false}
+
+app:
+  rate-limit:
+    store: ${APP_RATE_LIMIT_STORE:postgres}
+  public-base-url: ${APP_PUBLIC_BASE_URL}
+  jwt:
+    secret: ${APP_JWT_SECRET}
+  cors:
+    allowed-origins: ${APP_CORS_ORIGINS}
+  storage:
+    type: s3
+    signing-secret: ${APP_STORAGE_SIGNING_SECRET:unused}
+    s3:
+      bucket: ${S3_BUCKET}
+      region: ${S3_REGION:us-east-1}
+      endpoint: ${S3_ENDPOINT:}
+      public-base-url: ${S3_PUBLIC_BASE_URL}
+      access-key: ${S3_ACCESS_KEY}
+      secret-key: ${S3_SECRET_KEY}
+  sync:
+    enabled: ${APP_SYNC_ENABLED:true}
+    ticketmaster:
+      enabled: ${TICKETMASTER_ENABLED:true}

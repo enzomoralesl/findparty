@@ -1,0 +1,123 @@
+### Fluxo E2E da API (IntelliJ HTTP Client / VS Code REST Client)
+### Perfil dev: o ADMIN inicial é admin@findparty.local / Admin@12345 (application-dev.yml)
+
+@base = http://localhost:8080/api/v1
+
+### 1. Cadastro
+POST {{base}}/auth/register
+Content-Type: application/json
+
+{"name":"Ana","username":"ana","email":"ana@example.com","password":"Senha@1234","city":"São Paulo"}
+
+### 2. Login (guarde accessToken / refreshToken)
+# @name login
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{"login":"ana","password":"Senha@1234"}
+
+### 3. Pedir para virar organizador
+POST {{base}}/organizer-requests
+Authorization: Bearer {{login.response.body.accessToken}}
+Content-Type: application/json
+
+{"message":"Organizo festas de techno no centro de SP desde 2019, @anatechno no Instagram."}
+
+### 4. Login como admin
+# @name admin
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{"login":"admin@findparty.local","password":"Admin@12345"}
+
+### 5. Admin lista e aprova (troque {id})
+GET {{base}}/admin/organizer-requests?status=PENDING
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+###
+POST {{base}}/admin/organizer-requests/1/approve
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+### 6. Ana renova o token (o novo access token já vem com ORGANIZER)
+# @name refreshed
+POST {{base}}/auth/refresh
+Content-Type: application/json
+
+{"refreshToken":"{{login.response.body.refreshToken}}"}
+
+### 7. Criar festa publicada
+# @name party
+POST {{base}}/parties
+Authorization: Bearer {{refreshed.response.body.accessToken}}
+Content-Type: application/json
+
+{"title":"Techno no Galpão","startsAt":"2026-12-05T01:00:00Z","endsAt":"2026-12-05T09:00:00Z",
+ "venueName":"Galpão 33","city":"São Paulo","latitude":-23.5275,"longitude":-46.6650,
+ "priceMin":40,"priceMax":90,"ageRating":"DEZOITO","genres":["techno","house"],"publish":true}
+
+### 8. Busca por raio, ordenada por distância
+GET {{base}}/parties?lat=-23.5505&lng=-46.6333&radiusKm=10&sort=distance
+
+### 9. Acontecendo hoje / fim de semana / em alta
+GET {{base}}/parties/this-weekend?city=São Paulo
+
+###
+GET {{base}}/parties/trending
+
+### 10. Curtir, favoritar, marcar "vou"
+PUT {{base}}/parties/{{party.response.body.id}}/like
+Authorization: Bearer {{refreshed.response.body.accessToken}}
+
+###
+PUT {{base}}/parties/{{party.response.body.id}}/attendance
+Authorization: Bearer {{refreshed.response.body.accessToken}}
+Content-Type: application/json
+
+{"status":"GOING"}
+
+### 11. Comentar
+POST {{base}}/parties/{{party.response.body.id}}/comments
+Authorization: Bearer {{refreshed.response.body.accessToken}}
+Content-Type: application/json
+
+{"text":"Quem vai?"}
+
+### 12. Upload de imagem: presign → PUT no uploadUrl → usar a key
+POST {{base}}/uploads/presign
+Authorization: Bearer {{refreshed.response.body.accessToken}}
+Content-Type: application/json
+
+{"purpose":"PARTY_IMAGE","contentType":"image/jpeg","sizeBytes":123456}
+
+### 13. Feed (de quem eu sigo)
+GET {{base}}/feed
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+### 14. Admin: disparar sincronização e ver histórico
+POST {{base}}/admin/sync-runs
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{"cities":["São Paulo"]}
+
+###
+GET {{base}}/admin/sync-runs
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+### 15. Denunciar um comentário (troque o id) e moderar
+POST {{base}}/reports
+Authorization: Bearer {{login.response.body.accessToken}}
+Content-Type: application/json
+
+{"targetType":"COMMENT","targetId":"00000000-0000-0000-0000-000000000000","reason":"SPAM","details":"link suspeito"}
+
+###
+GET {{base}}/admin/reports?status=OPEN
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+###
+PATCH {{base}}/admin/reports/1
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{"action":"REMOVE_CONTENT","note":"spam confirmado"}

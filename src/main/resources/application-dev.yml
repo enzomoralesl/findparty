@@ -1,0 +1,16 @@
+spring:
+  docker:
+    compose:
+      enabled: true
+      lifecycle-management: start-only
+  jpa:
+    show-sql: false
+
+logging:
+  level:
+    com.findparty.api: DEBUG
+
+app:
+  bootstrap-admin:
+    email: ${APP_ADMIN_EMAIL:admin@findparty.local}
+    password: ${APP_ADMIN_PASSWORD:Admin@12345}
