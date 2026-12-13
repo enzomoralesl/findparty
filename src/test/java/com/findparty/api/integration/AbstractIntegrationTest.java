@@ -38,7 +38,8 @@ public abstract class AbstractIntegrationTest {
 
     protected void register(String username, String password) throws Exception {
         mvc.perform(post(API + "/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
-                        {"name":"%s","username":"%s","email":"%s@test.dev","password":"%s","city":"São Paulo"}
+                        {"name":"%s","username":"%s","email":"%s@test.dev","password":"%s","city":"São Paulo",
+                         "birthDate":"1995-05-20","acceptTerms":true}
                         """.formatted(username, username, username, password)))
                 .andExpect(status().isCreated());
     }

@@ -1,14 +1,10 @@
 package com.findparty.api.integration.events.ticketmaster;
 
-import java.time.Clock;
 import java.time.Duration;
-import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.atomic.AtomicInteger;
 
 import com.findparty.api.config.AppProperties;
 import com.findparty.api.exception.ExternalProviderException;
@@ -16,6 +12,7 @@ import com.findparty.api.exception.ExternalProviderException.Kind;
 import com.findparty.api.integration.events.EventProvider;
 import com.findparty.api.integration.events.EventQuery;
 import com.findparty.api.integration.events.ExternalEvent;
+import com.findparty.api.integration.events.ProviderBudget;
 import com.findparty.api.integration.events.ProviderPage;
 import com.findparty.api.service.sync.SyncMetrics;
 import io.github.bucket4j.Bandwidth;
@@ -35,7 +32,8 @@ import org.springframework.web.client.RestClientResponseException;
 /**
  * Adapter da Ticketmaster Discovery API.
  * <ul>
- *   <li>Rate limit local (padrão 4 req/s, abaixo do limite de 5 req/s) e orçamento diário de chamadas.</li>
+ *   <li>Rate limit local (padrão 4 req/s, abaixo do limite de 5 req/s) e orçamento diário de chamadas,
+ *       contado no banco ({@link ProviderBudget}) para valer entre instâncias e reinícios.</li>
  *   <li>429/5xx/timeout → retry com backoff exponencial + jitter ({@code @Retryable} do Spring 7);
  *       {@code Retry-After} curto é respeitado antes de tentar de novo.</li>
  *   <li>401/403 → erro AUTH (aborta a execução).</li>
@@ -52,23 +50,21 @@ public class TicketmasterEventProvider implements EventProvider {
     private final TicketmasterClient client;
     private final AppProperties props;
     private final AppProperties.Ticketmaster config;
-    private final Clock clock;
     private final SyncMetrics metrics;
+    private final ProviderBudget budget;
     private final Bucket rateLimiter;
-    private final AtomicInteger callsToday = new AtomicInteger();
-    private volatile LocalDate budgetDay;
 
-    public TicketmasterEventProvider(TicketmasterClient client, AppProperties props, SyncMetrics metrics, Clock clock) {
+    public TicketmasterEventProvider(TicketmasterClient client, AppProperties props, SyncMetrics metrics,
+                                     ProviderBudget budget) {
         this.client = client;
         this.props = props;
         this.metrics = metrics;
+        this.budget = budget;
         this.config = props.sync().ticketmaster();
-        this.clock = clock;
         int rps = Math.max(1, config.requestsPerSecond());
         this.rateLimiter = Bucket.builder()
                 .addLimit(Bandwidth.builder().capacity(rps).refillGreedy(rps, Duration.ofSeconds(1)).build())
                 .build();
-        this.budgetDay = LocalDate.now(clock);
     }
 
     @Override
@@ -157,12 +153,7 @@ public class TicketmasterEventProvider implements EventProvider {
     }
 
     private void consumeBudget() {
-        LocalDate today = LocalDate.now(clock.withZone(ZoneOffset.UTC));
-        if (!today.equals(budgetDay)) {
-            budgetDay = today;
-            callsToday.set(0);
-        }
-        if (callsToday.incrementAndGet() > config.dailyBudget()) {
+        if (!budget.tryConsume(id(), config.dailyBudget())) {
             metrics.providerRequest(id(), "budget");
             throw new ExternalProviderException(Kind.CLIENT, "Orçamento diário de chamadas à Ticketmaster esgotado", null, null);
         }

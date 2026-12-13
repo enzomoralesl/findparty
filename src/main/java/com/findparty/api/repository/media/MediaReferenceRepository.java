@@ -11,7 +11,7 @@ import org.springframework.stereotype.Repository;
 
 /**
  * Consulta quais chaves de storage ainda são referenciadas por alguma entidade (avatar, imagens de festa,
- * imagens de post — inclusive de posts removidos, que podem ser restaurados por moderação).
+ * de local e de post — inclusive de posts removidos, que podem ser restaurados por moderação).
  */
 @Repository
 public class MediaReferenceRepository {
@@ -30,6 +30,8 @@ public class MediaReferenceRepository {
                         select image_ref from party_images where image_ref in (:keys)
                         union
                         select storage_key from post_images where storage_key in (:keys)
+                        union
+                        select image_key from venues where image_key in (:keys)
                         """)
                 .setParameter("keys", keys)
                 .getResultList();

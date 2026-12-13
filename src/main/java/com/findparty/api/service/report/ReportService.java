@@ -16,40 +16,51 @@ import com.findparty.api.exception.BadRequestException;
 import com.findparty.api.exception.ConflictException;
 import com.findparty.api.exception.NotFoundException;
 import com.findparty.api.mapper.ReportMapper;
+import com.findparty.api.model.audit.ModerationActionType;
 import com.findparty.api.model.comment.Comment;
 import com.findparty.api.model.party.Party;
-import com.findparty.api.model.party.PartyStatus;
 import com.findparty.api.model.post.Post;
+import com.findparty.api.model.rating.Rating;
 import com.findparty.api.model.report.Report;
 import com.findparty.api.model.report.ReportStatus;
 import com.findparty.api.model.report.ReportTargetType;
 import com.findparty.api.model.user.User;
 import com.findparty.api.repository.comment.CommentRepository;
 import com.findparty.api.repository.post.PostRepository;
+import com.findparty.api.repository.rating.RatingRepository;
 import com.findparty.api.repository.report.ReportRepository;
-import com.findparty.api.repository.user.UserRepository;
-import com.findparty.api.service.event.DomainEvent;
+import com.findparty.api.security.AuthenticatedUser;
+import com.findparty.api.security.ContentVisibilityPolicy;
+import com.findparty.api.security.ContentVisibilityPolicy.Viewer;
+import com.findparty.api.service.audit.AuditService;
+import com.findparty.api.service.comment.CommentService;
 import com.findparty.api.service.party.PartyLookup;
+import com.findparty.api.service.party.PartyService;
+import com.findparty.api.service.post.PostService;
+import com.findparty.api.service.rating.RatingService;
+import com.findparty.api.service.user.CurrentUserService;
+import com.findparty.api.service.user.EmailVerificationPolicy;
 import com.findparty.api.util.TextUtils;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Denúncias de festas, comentários e posts.
+ * Denúncias de festas, comentários, posts e avaliações.
  * <ul>
  *   <li>Cada usuário denuncia um mesmo alvo uma vez; não dá para denunciar o próprio conteúdo.</li>
- *   <li>Comentários e posts com {@code app.reports.auto-hide-threshold} denúncias abertas são ocultados
- *       automaticamente até a decisão da moderação. Festas nunca são ocultadas automaticamente (apenas
- *       priorizadas na fila), pois um grupo poderia derrubar o evento de um concorrente.</li>
- *   <li>A decisão do ADMIN fecha todas as denúncias abertas do alvo: REMOVE_CONTENT remove o comentário/post
- *       ou cancela a festa publicada; DISMISS restaura o conteúdo ocultado automaticamente.</li>
+ *   <li>Comentários e posts são ocultados automaticamente, até a decisão da moderação, quando somam
+ *       {@code app.reports.auto-hide-threshold} denúncias abertas de contas com pelo menos
+ *       {@code app.reports.min-reporter-account-age}. Contas recém-criadas não derrubam conteúdo em grupo.</li>
+ *   <li>Festas e avaliações nunca são ocultadas automaticamente, só priorizadas na fila: um grupo poderia
+ *       tirar do ar o evento de um concorrente, e um organizador poderia esconder as avaliações ruins.</li>
+ *   <li>A decisão do ADMIN fecha todas as denúncias abertas do alvo. REMOVE_CONTENT remove o comentário, o
+ *       post ou a avaliação, ou retira a festa do ar (status REMOVIDA). DISMISS restaura o que foi ocultado
+ *       automaticamente. Toda decisão entra na auditoria.</li>
  * </ul>
  */
 @Service
@@ -60,38 +71,57 @@ public class ReportService {
     private final ReportRepository reports;
     private final CommentRepository comments;
     private final PostRepository posts;
-    private final UserRepository users;
+    private final RatingRepository ratings;
     private final PartyLookup partyLookup;
+    private final PartyService partyService;
+    private final CommentService commentService;
+    private final PostService postService;
+    private final RatingService ratingService;
+    private final CurrentUserService currentUser;
+    private final EmailVerificationPolicy emailPolicy;
+    private final ContentVisibilityPolicy visibility;
+    private final AuditService audit;
     private final ReportMapper mapper;
-    private final ApplicationEventPublisher events;
     private final AppProperties props;
     private final Clock clock;
 
     public ReportService(ReportRepository reports, CommentRepository comments, PostRepository posts,
-                         UserRepository users, PartyLookup partyLookup, ReportMapper mapper,
-                         ApplicationEventPublisher events, AppProperties props, Clock clock) {
+                         RatingRepository ratings, PartyLookup partyLookup, PartyService partyService,
+                         CommentService commentService, PostService postService, RatingService ratingService,
+                         CurrentUserService currentUser, EmailVerificationPolicy emailPolicy,
+                         ContentVisibilityPolicy visibility, AuditService audit, ReportMapper mapper,
+                         AppProperties props, Clock clock) {
+        this.visibility = visibility;
         this.reports = reports;
         this.comments = comments;
         this.posts = posts;
-        this.users = users;
+        this.ratings = ratings;
         this.partyLookup = partyLookup;
+        this.partyService = partyService;
+        this.commentService = commentService;
+        this.postService = postService;
+        this.ratingService = ratingService;
+        this.currentUser = currentUser;
+        this.emailPolicy = emailPolicy;
+        this.audit = audit;
         this.mapper = mapper;
-        this.events = events;
         this.props = props;
         this.clock = clock;
     }
 
     @Transactional
-    public ReportResponse create(User me, ReportRequest req) {
-        @Nullable Long ownerId = ownerOfVisibleTarget(req.targetType(), req.targetId());
+    public ReportResponse create(AuthenticatedUser principal, ReportRequest req) {
+        User me = currentUser.require(principal);
+        emailPolicy.requireVerified(me);
+        @Nullable Long ownerId = ownerOfVisibleTarget(req.targetType(), req.targetId(), visibility.viewerOf(me));
         if (ownerId != null && ownerId.equals(me.getId())) {
             throw new BadRequestException("cannot-report-own", "Você não pode denunciar o próprio conteúdo");
         }
         if (reports.existsByReporterIdAndTargetTypeAndTargetPublicId(me.getId(), req.targetType(), req.targetId())) {
             throw new ConflictException("already-reported", "Você já denunciou este conteúdo");
         }
-        Report report = reports.save(new Report(users.getReferenceById(me.getId()), req.targetType(), req.targetId(),
-                ownerId, req.reason(), TextUtils.blankToNull(req.details())));
+        Report report = reports.saveAndFlush(new Report(me, req.targetType(), req.targetId(), ownerId, req.reason(),
+                TextUtils.blankToNull(req.details())));
         autoHideIfNeeded(req.targetType(), req.targetId());
         return mapper.toOwnView(report);
     }
@@ -99,8 +129,7 @@ public class ReportService {
     @Transactional(readOnly = true)
     public PageResponse<ReportResponse> list(ReportStatus status, @Nullable ReportTargetType targetType,
                                              Pageable pageable) {
-        Page<Report> page = reports.search(status, targetType == null ? "" : targetType.name(),
-                PageRequest.of(pageable.getPageNumber(), pageable.getPageSize()));
+        Page<Report> page = reports.search(status, targetType == null ? "" : targetType.name(), pageable);
         Map<UUID, Long> openCounts = new HashMap<>();
         List<UUID> targetIds = page.getContent().stream().map(Report::getTargetPublicId).distinct().toList();
         if (!targetIds.isEmpty()) {
@@ -112,7 +141,8 @@ public class ReportService {
     }
 
     @Transactional
-    public ReportResponse decide(User admin, Long reportId, ReportDecisionRequest req) {
+    public ReportResponse decide(AuthenticatedUser principal, Long reportId, ReportDecisionRequest req) {
+        User admin = currentUser.require(principal);
         Report report = reports.findById(reportId).orElseThrow(() -> new NotFoundException("Denúncia"));
         if (report.getStatus() != ReportStatus.OPEN) {
             throw new ConflictException("already-decided", "Esta denúncia já foi decidida");
@@ -120,27 +150,29 @@ public class ReportService {
         ReportTargetType type = report.getTargetType();
         UUID targetId = report.getTargetPublicId();
         String note = req.note() == null ? "" : req.note().strip();
-        Instant now = clock.instant();
 
         ReportStatus newStatus = switch (req.action()) {
             case REMOVE_CONTENT -> {
-                removeContent(type, targetId, now);
+                removeContent(type, targetId, note, admin);
                 yield ReportStatus.RESOLVED;
             }
             case DISMISS -> {
                 restoreContent(type, targetId);
+                audit.record(admin, ModerationActionType.REPORTS_DISMISSED, type.name(), targetId, note);
                 yield ReportStatus.DISMISSED;
             }
         };
-        int closed = reports.closeAllForTarget(type, targetId, newStatus, users.getReferenceById(admin.getId()),
-                note, now);
+        int closed = reports.closeAllForTarget(type, targetId, newStatus, admin, note, clock.instant());
         log.info("Moderação: {} {} → {} ({} denúncias fechadas por {})", type, targetId, newStatus, closed, admin.getId());
         Report reloaded = reports.findById(reportId).orElseThrow(() -> new NotFoundException("Denúncia"));
         return mapper.toAdminView(reloaded, 0L);
     }
 
-    /** Valida que o alvo existe e está visível; retorna o id interno do autor/organizador (ou null). */
-    private @Nullable Long ownerOfVisibleTarget(ReportTargetType type, UUID targetId) {
+    /**
+     * Valida que o alvo existe e que quem denuncia consegue vê-lo (ContentVisibilityPolicy: conta banida e
+     * conta privada); retorna o id interno do autor ou organizador (ou null).
+     */
+    private @Nullable Long ownerOfVisibleTarget(ReportTargetType type, UUID targetId, Viewer viewer) {
         return switch (type) {
             case PARTY -> {
                 Party party = partyLookup.requirePublic(targetId);
@@ -149,74 +181,72 @@ public class ReportService {
             case COMMENT -> {
                 Comment c = comments.findByPublicId(targetId)
                         .filter(x -> !x.isDeleted() && x.targetParty().getStatus().isPublic())
+                        .filter(x -> visibility.canSeeComment(x, viewer))
                         .orElseThrow(() -> new NotFoundException("Comentário"));
                 yield c.getAuthor().getId();
             }
             case POST -> {
                 Post p = posts.findActiveByPublicId(targetId)
                         .filter(x -> x.getParty().getStatus().isPublic())
+                        .filter(x -> visibility.canSeePost(x, viewer))
                         .orElseThrow(() -> new NotFoundException("Post"));
                 yield p.getAuthor().getId();
+            }
+            case RATING -> {
+                Rating r = ratings.findByPublicId(targetId)
+                        .filter(x -> x.getParty().getStatus().isPublic())
+                        .filter(x -> visibility.canSeeRating(x, viewer))
+                        .orElseThrow(() -> new NotFoundException("Avaliação"));
+                yield r.getUser().getId();
             }
         };
     }
 
     private void autoHideIfNeeded(ReportTargetType type, UUID targetId) {
-        if (type == ReportTargetType.PARTY) {
+        if (type != ReportTargetType.COMMENT && type != ReportTargetType.POST) {
             return;
         }
-        long open = reports.countByTargetTypeAndTargetPublicIdAndStatus(type, targetId, ReportStatus.OPEN);
-        if (open < props.reports().autoHideThreshold()) {
+        Instant reporterCreatedUntil = clock.instant().minus(props.reports().minReporterAccountAge());
+        long qualified = reports.countQualifiedOpen(type, targetId, reporterCreatedUntil);
+        if (qualified < props.reports().autoHideThreshold()) {
             return;
         }
-        Instant now = clock.instant();
-        if (type == ReportTargetType.COMMENT) {
-            comments.findByPublicId(targetId).filter(c -> !c.isDeleted()).ifPresent(c -> {
-                c.hideByReports(now);
-                events.publishEvent(new DomainEvent.CommentRemoved(c.getAuthor().getId(), c.targetParty().getId(), c.getId()));
-                log.info("Comentário {} ocultado automaticamente ({} denúncias)", targetId, open);
-            });
-        } else {
-            posts.findActiveByPublicId(targetId).ifPresent(p -> {
-                p.hideByReports(now);
-                events.publishEvent(new DomainEvent.PostRemoved(p.getAuthor().getId(), p.getParty().getId(), p.getId()));
-                log.info("Post {} ocultado automaticamente ({} denúncias)", targetId, open);
-            });
+        boolean hidden = type == ReportTargetType.COMMENT
+                ? commentService.hideByReports(targetId)
+                : postService.hideByReports(targetId);
+        if (hidden) {
+            log.info("{} {} ocultado automaticamente ({} denúncias qualificadas)", type, targetId, qualified);
         }
     }
 
-    private void removeContent(ReportTargetType type, UUID targetId, Instant now) {
-        switch (type) {
-            case COMMENT -> comments.findByPublicId(targetId).ifPresent(c -> {
-                if (!c.isDeleted()) {
-                    c.softDelete(now, true);
-                    events.publishEvent(new DomainEvent.CommentRemoved(c.getAuthor().getId(), c.targetParty().getId(), c.getId()));
-                }
-            });
-            case POST -> posts.findByPublicId(targetId).ifPresent(p -> {
-                if (!p.isDeleted()) {
-                    p.softDelete(now);
-                    events.publishEvent(new DomainEvent.PostRemoved(p.getAuthor().getId(), p.getParty().getId(), p.getId()));
-                }
-            });
-            case PARTY -> {
-                Party party = partyLookup.requireAny(targetId);
-                if (party.getStatus() == PartyStatus.PUBLICADA) {
-                    party.cancel("Removida pela moderação");
-                } else if (party.getStatus() != PartyStatus.CANCELADA) {
-                    throw new ConflictException("party-not-removable",
-                            "Só festas publicadas podem ser removidas pela moderação; edite a festa como ADMIN");
-                }
+    private void removeContent(ReportTargetType type, UUID targetId, String note, User admin) {
+        ModerationActionType action = switch (type) {
+            case COMMENT -> {
+                commentService.removeByModeration(targetId);
+                yield ModerationActionType.COMMENT_REMOVED;
             }
-        }
+            case POST -> {
+                postService.removeByModeration(targetId);
+                yield ModerationActionType.POST_REMOVED;
+            }
+            case RATING -> {
+                ratingService.removeByModeration(targetId);
+                yield ModerationActionType.RATING_REMOVED;
+            }
+            case PARTY -> {
+                partyService.removeByModeration(targetId, note.isEmpty() ? "Removida pela moderação" : note, admin);
+                yield ModerationActionType.PARTY_REMOVED;
+            }
+        };
+        audit.record(admin, action, type.name(), targetId, note.isEmpty() ? "denúncia aceita" : note);
     }
 
     private void restoreContent(ReportTargetType type, UUID targetId) {
         switch (type) {
-            case COMMENT -> comments.findByPublicId(targetId).ifPresent(Comment::restoreFromReports);
-            case POST -> posts.findByPublicId(targetId).ifPresent(Post::restoreFromReports);
-            case PARTY -> {
-                // festas nunca são ocultadas automaticamente: nada a restaurar
+            case COMMENT -> commentService.restoreHidden(targetId);
+            case POST -> postService.restoreHidden(targetId);
+            case PARTY, RATING -> {
+                // festas e avaliações nunca são ocultadas automaticamente: nada a restaurar
             }
         }
     }

@@ -15,8 +15,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Remove uploads órfãos: arquivos enviados via presign que nunca foram associados a um perfil, festa ou
- * post (ou cuja referência foi trocada), mais velhos que {@code app.storage.orphan-retention} (24h).
+ * Remove uploads órfãos: arquivos enviados via presign que nunca foram associados a um perfil, festa,
+ * post ou local (ou cuja referência foi trocada), mais velhos que {@code app.storage.orphan-retention} (24h).
  * A margem evita apagar um upload recém-feito cujo cadastro ainda não foi enviado.
  */
 @Service

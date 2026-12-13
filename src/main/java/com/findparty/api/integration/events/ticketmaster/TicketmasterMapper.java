@@ -17,6 +17,7 @@ import java.util.Set;
 
 import com.findparty.api.integration.events.ExternalEvent;
 import com.findparty.api.integration.events.ticketmaster.TicketmasterDtos.Classification;
+import com.findparty.api.integration.events.ticketmaster.TicketmasterDtos.Dates;
 import com.findparty.api.integration.events.ticketmaster.TicketmasterDtos.Event;
 import com.findparty.api.integration.events.ticketmaster.TicketmasterDtos.Image;
 import com.findparty.api.integration.events.ticketmaster.TicketmasterDtos.Named;
@@ -32,6 +33,7 @@ public final class TicketmasterMapper {
     static final Duration DEFAULT_DURATION = Duration.ofHours(6);
     /** Sem horário, só a data: assumimos 22h locais. */
     static final LocalTime DEFAULT_START_TIME = LocalTime.of(22, 0);
+    static final int MAX_LINEUP = 30;
 
     private TicketmasterMapper() {
     }
@@ -83,9 +85,6 @@ public final class TicketmasterMapper {
             return new Result.Skipped(e.id(), "sem cidade");
         }
 
-        boolean cancelled = e.dates() != null && e.dates().status() != null
-                && "cancelled".equalsIgnoreCase(e.dates().status().code());
-
         return new Result.Mapped(new ExternalEvent(
                 PROVIDER,
                 e.id(),
@@ -94,6 +93,7 @@ public final class TicketmasterMapper {
                 startsAt,
                 endsAt,
                 zone.getId(),
+                venue.id() == null || venue.id().isBlank() ? null : truncate(venue.id(), 100),
                 truncate(venue.name() == null || venue.name().isBlank() ? "Local a confirmar" : venue.name().strip(), 150),
                 venue.address() == null ? null : truncateNullable(venue.address().line1(), 300),
                 truncate(city.strip(), 100),
@@ -103,10 +103,40 @@ public final class TicketmasterMapper {
                 max,
                 price == null || price.currency() == null ? null : price.currency().toUpperCase(Locale.ROOT),
                 genreNames(e.classifications()),
+                lineup(e),
                 e.ageRestrictions() != null && Boolean.TRUE.equals(e.ageRestrictions().legalAgeEnforced()),
                 e.url() != null && e.url().startsWith("https://") ? truncate(e.url(), 500) : null,
                 bestImages(e.images()),
-                cancelled));
+                status(e.dates())));
+    }
+
+    /** cancelled → CANCELLED; postponed → POSTPONED; onsale, offsale e rescheduled (com data nova) → ACTIVE. */
+    static ExternalEvent.Status status(@Nullable Dates dates) {
+        String code = dates == null || dates.status() == null ? null : dates.status().code();
+        if (code == null) {
+            return ExternalEvent.Status.ACTIVE;
+        }
+        return switch (code.toLowerCase(Locale.ROOT)) {
+            case "cancelled", "canceled" -> ExternalEvent.Status.CANCELLED;
+            case "postponed" -> ExternalEvent.Status.POSTPONED;
+            default -> ExternalEvent.Status.ACTIVE;
+        };
+    }
+
+    /** Nomes das atrações, sem repetição, na ordem em que o provedor as lista. */
+    static List<String> lineup(Event e) {
+        if (e.embedded() == null || e.embedded().attractions() == null) {
+            return List.of();
+        }
+        return e.embedded().attractions().stream()
+                .map(Named::name)
+                .filter(Objects::nonNull)
+                .map(String::strip)
+                .filter(name -> !name.isEmpty())
+                .map(name -> truncate(name, 100))
+                .distinct()
+                .limit(MAX_LINEUP)
+                .toList();
     }
 
     static @Nullable Instant toInstant(TicketmasterDtos.@Nullable DateTimeInfo info, ZoneId zone, boolean useDefaultTime) {
@@ -133,7 +163,7 @@ public final class TicketmasterMapper {
         }
     }
 
-    /** Nomes de gênero em minúsculas (segment/genre/subGenre), sem "undefined". */
+    /** Nomes de gênero em minúsculas (subGenre e genre), sem "undefined". */
     static List<String> genreNames(@Nullable List<Classification> classifications) {
         if (classifications == null) {
             return List.of();

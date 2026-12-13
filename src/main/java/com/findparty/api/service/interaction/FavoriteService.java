@@ -13,34 +13,43 @@ import com.findparty.api.model.party.Party;
 import com.findparty.api.model.user.User;
 import com.findparty.api.repository.interaction.FavoriteRepository;
 import com.findparty.api.repository.party.PartyRepository;
+import com.findparty.api.security.AuthenticatedUser;
 import com.findparty.api.service.party.PartyLookup;
+import com.findparty.api.service.user.CurrentUserService;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Favorito: lista particular de festas guardadas para ver depois. Só o próprio usuário vê a lista; não
+ * aparece no feed. Quem favoritou recebe os mesmos avisos de quem marcou "vou": mudança de data ou de local,
+ * adiamento, cancelamento, suspensão, retomada e remoção pela moderação.
+ */
 @Service
 public class FavoriteService {
 
     private final FavoriteRepository favorites;
     private final PartyRepository parties;
     private final PartyLookup lookup;
+    private final CurrentUserService currentUser;
     private final PartyMapper mapper;
     private final Clock clock;
 
     public FavoriteService(FavoriteRepository favorites, PartyRepository parties, PartyLookup lookup,
-                           PartyMapper mapper, Clock clock) {
+                           CurrentUserService currentUser, PartyMapper mapper, Clock clock) {
         this.favorites = favorites;
         this.parties = parties;
         this.lookup = lookup;
+        this.currentUser = currentUser;
         this.mapper = mapper;
         this.clock = clock;
     }
 
     @Transactional
-    public FavoriteResponse add(User me, UUID partyId) {
+    public FavoriteResponse add(AuthenticatedUser principal, UUID partyId) {
+        User me = currentUser.require(principal);
         Party party = lookup.requirePublic(partyId);
         if (favorites.insertIfAbsent(me.getId(), party.getId()) == 1) {
             parties.incrementFavorites(party.getId(), 1);
@@ -49,7 +58,8 @@ public class FavoriteService {
     }
 
     @Transactional
-    public FavoriteResponse remove(User me, UUID partyId) {
+    public FavoriteResponse remove(AuthenticatedUser principal, UUID partyId) {
+        User me = currentUser.require(principal);
         Party party = lookup.requirePublic(partyId);
         if (favorites.deleteByPair(me.getId(), party.getId()) == 1) {
             parties.incrementFavorites(party.getId(), -1);
@@ -59,13 +69,13 @@ public class FavoriteService {
 
     /** {@code when}: upcoming (padrão), past ou all. */
     @Transactional(readOnly = true)
-    public PageResponse<PartySummaryResponse> mine(User me, @Nullable String when, Pageable pageable) {
+    public PageResponse<PartySummaryResponse> mine(AuthenticatedUser principal, @Nullable String when, Pageable pageable) {
+        User me = currentUser.require(principal);
         Instant now = clock.instant();
-        Pageable page = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
         Page<Party> result = switch (when == null ? "upcoming" : when) {
-            case "upcoming" -> favorites.findUpcoming(me.getId(), now, page);
-            case "past" -> favorites.findPast(me.getId(), now, page);
-            case "all" -> favorites.findAllForUser(me.getId(), page);
+            case "upcoming" -> favorites.findUpcoming(me.getId(), now, pageable);
+            case "past" -> favorites.findPast(me.getId(), now, pageable);
+            case "all" -> favorites.findAllForUser(me.getId(), pageable);
             default -> throw new BadRequestException("invalid-filter", "when aceita: upcoming, past, all");
         };
         return PageResponse.of(result, p -> mapper.toSummary(p));

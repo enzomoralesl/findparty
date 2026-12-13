@@ -97,6 +97,14 @@ public class Post extends BaseEntity {
         return hiddenByReports;
     }
 
+    /** Remoção decidida pela moderação: definitiva, mesmo que o post só estivesse oculto por denúncias. */
+    public void confirmRemoval(Instant now) {
+        if (deletedAt == null) {
+            this.deletedAt = now;
+        }
+        this.hiddenByReports = false;
+    }
+
     public UUID getPublicId() { return publicId; }
     @SuppressWarnings("NullAway")
     public User getAuthor() { return author; }

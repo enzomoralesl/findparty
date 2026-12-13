@@ -3,6 +3,7 @@ package com.findparty.api.mapper;
 import java.util.List;
 
 import com.findparty.api.dto.response.comment.CommentResponse;
+import com.findparty.api.dto.response.common.MentionResponse;
 import com.findparty.api.model.comment.Comment;
 import org.springframework.stereotype.Component;
 
@@ -17,16 +18,21 @@ public class CommentMapper {
         this.userMapper = userMapper;
     }
 
-    public CommentResponse toResponse(Comment c) {
-        return toResponse(c, List.of());
+    /** Comentário recém-criado ou editado pelo próprio autor: sem respostas e sem marca de bloqueio. */
+    public CommentResponse toResponse(Comment c, List<MentionResponse> mentions) {
+        return toResponse(c, List.of(), false, mentions);
     }
 
-    public CommentResponse toResponse(Comment c, List<CommentResponse> replies) {
+    /** {@code hiddenByBlock}: quem está vendo bloqueou o autor (ver ContentVisibilityPolicy). */
+    public CommentResponse toResponse(Comment c, List<CommentResponse> replies, boolean hiddenByBlock,
+                                      List<MentionResponse> mentions) {
         boolean deleted = c.isDeleted();
         return new CommentResponse(c.getPublicId(),
                 deleted ? null : userMapper.toSummary(c.getAuthor()),
                 deleted ? REMOVED_TEXT : c.getText(),
+                deleted ? List.of() : mentions,
                 deleted,
+                !deleted && hiddenByBlock,
                 c.getParent() == null ? null : c.getParent().getPublicId(),
                 c.getReplyCount(),
                 replies,

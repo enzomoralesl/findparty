@@ -3,6 +3,19 @@ spring:
     url: ${DATABASE_URL}
     username: ${DATABASE_USERNAME}
     password: ${DATABASE_PASSWORD}
+  mail:
+    host: ${SMTP_HOST:}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${SMTP_AUTH:true}
+      mail.smtp.starttls.enable: ${SMTP_STARTTLS:true}
+
+server:
+  # "native" só aceita X-Forwarded-For vindo de proxies confiáveis (por padrão, redes privadas).
+  # Ajuste server.tomcat.remoteip.internal-proxies se o balanceador tiver IP público.
+  forward-headers-strategy: native
 
 logging:
   structured:
@@ -20,13 +33,19 @@ springdoc:
     enabled: ${APP_DOCS_ENABLED:false}
 
 app:
-  rate-limit:
-    store: ${APP_RATE_LIMIT_STORE:postgres}
   public-base-url: ${APP_PUBLIC_BASE_URL}
   jwt:
     secret: ${APP_JWT_SECRET}
+  auth:
+    require-verified-email: ${APP_REQUIRE_VERIFIED_EMAIL:true}
+  mail:
+    mode: ${APP_MAIL_MODE:smtp}
+    from: ${APP_MAIL_FROM}
+    link-base-url: ${APP_WEB_BASE_URL}
   cors:
     allowed-origins: ${APP_CORS_ORIGINS}
+  rate-limit:
+    store: ${APP_RATE_LIMIT_STORE:postgres}
   storage:
     type: s3
     signing-secret: ${APP_STORAGE_SIGNING_SECRET:unused}

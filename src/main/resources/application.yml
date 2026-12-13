@@ -1,8 +1,9 @@
+# Configuração comum a todos os perfis. NÃO há perfil padrão: a aplicação exige
+# SPRING_PROFILES_ACTIVE (dev, prod) para não subir em produção com valores de desenvolvimento.
+# "mvnw spring-boot:run" já ativa o perfil dev (propriedade spring-boot.run.profiles no pom.xml).
 spring:
   application:
     name: findparty-api
-  profiles:
-    default: dev
   threads:
     virtual:
       enabled: true
@@ -18,11 +19,6 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
-  data:
-    web:
-      pageable:
-        default-page-size: 20
-        max-page-size: 100
   mvc:
     problemdetails:
       enabled: true
@@ -35,7 +31,6 @@ spring:
       enabled: false
 
 server:
-  forward-headers-strategy: framework
   error:
     include-stacktrace: never
     include-message: never
@@ -64,11 +59,28 @@ app:
   default-timezone: America/Sao_Paulo
   public-base-url: http://localhost:8080
   jwt:
-    # Sobrescreva com APP_JWT_SECRET (>= 32 bytes) fora do dev
-    secret: ${APP_JWT_SECRET:dev-only-secret-change-me-0123456789abcdef}
+    # Obrigatório, com pelo menos 32 bytes. Os perfis dev e test definem um valor próprio.
+    secret: ${APP_JWT_SECRET}
     issuer: findparty-api
     access-token-ttl: 15m
     refresh-token-ttl: 30d
+  signup:
+    # Idade mínima para criar conta. Com 18 (padrão) a classificação etária das festas é informativa e
+    # filtro de busca; abaixo de 18 ela também barra o "vou" de quem não tem a idade exigida pela festa.
+    min-age: 18
+  auth:
+    terms-version: "2026-11"        # versão dos termos aceita no cadastro
+    require-verified-email: false   # true = só contas com e-mail verificado publicam conteúdo
+    max-failed-logins: 5            # falhas seguidas até bloquear a conta
+    lock-duration: 15m
+    username-change-interval: 30d
+    email-verification-ttl: 48h
+    password-reset-ttl: 1h
+    email-change-ttl: 24h
+  mail:
+    mode: log                       # log = escreve o e-mail no log; smtp = envia por spring.mail.*
+    from: no-reply@findparty.local
+    link-base-url: http://localhost:3000   # base dos links enviados por e-mail (app web)
   cors:
     allowed-origins:
       - http://localhost:3000
@@ -80,7 +92,7 @@ app:
   storage:
     type: local
     local-dir: ./uploads
-    signing-secret: ${APP_STORAGE_SIGNING_SECRET:dev-only-storage-secret}
+    signing-secret: ${APP_STORAGE_SIGNING_SECRET:}
     upload-url-ttl: 10m
     orphan-retention: 24h
     s3:
@@ -91,18 +103,26 @@ app:
       access-key: ""
       secret-key: ""
   attendance:
-    attended-window: 30d
+    attended-window: 30d            # prazo para marcar "fui" depois do término
+    min-account-age: 3d             # idade mínima da conta para marcar "fui" sem ter marcado "vou" antes
+    reminder-lead: 24h              # antecedência do lembrete para quem marcou "vou"
+  rating:
+    window: 60d                     # prazo para avaliar depois do término
+    prior-mean: 3.5                 # média bayesiana: nota assumida para festas com poucas avaliações
+    prior-weight: 5                 # média bayesiana: peso da nota assumida
   bootstrap-admin:
     email: ${APP_ADMIN_EMAIL:}
     username: ${APP_ADMIN_USERNAME:admin}
     password: ${APP_ADMIN_PASSWORD:}
   reports:
     auto-hide-threshold: 5
+    min-reporter-account-age: 7d    # só denúncias de contas com essa idade contam para ocultar
   sync:
     enabled: false
     cron: "0 0 */6 * * *"
     pages-per-city: 5
     days-ahead: 60
+    stale-after-missed-runs: 3      # execuções completas sem o evento até marcá-lo como "não confirmado"
     cities:
       - name: São Paulo
         latitude: -23.5505

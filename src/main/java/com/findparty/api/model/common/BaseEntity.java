@@ -61,6 +61,11 @@ public abstract class BaseEntity {
         this.id = id;
     }
 
+    /** Apenas para testes unitários: simula uma entidade criada em uma data conhecida. */
+    public void assignCreatedAtForTesting(Instant createdAt) {
+        this.createdAt = createdAt;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;

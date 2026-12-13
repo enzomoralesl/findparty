@@ -37,7 +37,9 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 /**
  * API stateless com JWT (HS256) via resource server do próprio Spring Security.
- * Regras de URL aqui; regras por dono do recurso ficam nos services (ResourceAuthorization).
+ * Regras de URL aqui. Permissão por dono do recurso, estado da conta, bloqueio e visibilidade ficam nas
+ * políticas deste pacote (OrganizerPolicy, AccountStatePolicy, BlockPolicy, ContentVisibilityPolicy,
+ * ContentModerationPolicy), consultadas pelos services.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableMethodSecurity
@@ -60,13 +62,18 @@ public class SecurityConfig {
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/files/**", "/error").permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/*/auth/register", "/api/*/auth/login", "/api/*/auth/refresh").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/*/auth/register", "/api/*/auth/login", "/api/*/auth/refresh",
+                                "/api/*/auth/verify-email", "/api/*/auth/forgot-password", "/api/*/auth/reset-password",
+                                "/api/*/auth/confirm-email-change").permitAll()
                         .requestMatchers("/api/*/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/*/users/me", "/api/*/users/me/**").authenticated()
+                        // a lista de quem vai/foi exige login e respeita a privacidade de cada pessoa
+                        .requestMatchers(HttpMethod.GET, "/api/*/parties/*/attendees").authenticated()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/*/parties", "/api/*/parties/**",
                                 "/api/*/users/*", "/api/*/users/*/followers", "/api/*/users/*/following",
-                                "/api/*/users/*/ratings", "/api/*/users/*/posts",
+                                "/api/*/users/*/ratings", "/api/*/users/*/posts", "/api/*/users/*/parties",
+                                "/api/*/venues", "/api/*/venues/**",
                                 "/api/*/posts/**", "/api/*/comments/**", "/api/*/genres").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(rs -> rs

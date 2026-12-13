@@ -7,6 +7,8 @@ public enum RateLimitPolicy {
     LOGIN(10, Duration.ofMinutes(1), false),
     REGISTER(10, Duration.ofHours(1), false),
     REFRESH(30, Duration.ofMinutes(1), false),
+    /** Endpoints que disparam e-mail (esqueci a senha, reenvio da verificação, troca de e-mail). */
+    ACCOUNT_MAIL(5, Duration.ofHours(1), true),
     PRESIGN(20, Duration.ofMinutes(1), true),
     REPORT(20, Duration.ofHours(1), true),
     WRITE(60, Duration.ofMinutes(1), true);

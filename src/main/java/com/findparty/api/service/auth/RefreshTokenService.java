@@ -1,13 +1,7 @@
 package com.findparty.api.service.auth;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.Base64;
-import java.util.HexFormat;
 import java.util.UUID;
 
 import com.findparty.api.config.AppProperties;
@@ -15,6 +9,7 @@ import com.findparty.api.exception.UnauthorizedException;
 import com.findparty.api.model.user.RefreshToken;
 import com.findparty.api.model.user.User;
 import com.findparty.api.repository.user.RefreshTokenRepository;
+import com.findparty.api.util.Tokens;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -30,7 +25,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class RefreshTokenService {
 
     private static final Logger log = LoggerFactory.getLogger(RefreshTokenService.class);
-    private static final SecureRandom RANDOM = new SecureRandom();
 
     private final RefreshTokenRepository tokens;
     private final AppProperties props;
@@ -94,9 +88,7 @@ public class RefreshTokenService {
     }
 
     private Created issue(User user, UUID familyId, @Nullable String userAgent, @Nullable String ip) {
-        byte[] bytes = new byte[32];
-        RANDOM.nextBytes(bytes);
-        String raw = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        String raw = Tokens.randomUrlSafe();
         Instant expiresAt = clock.instant().plus(props.jwt().refreshTokenTtl());
         RefreshToken entity = tokens.save(new RefreshToken(user, hash(raw), familyId, expiresAt,
                 truncate(userAgent, 300), truncate(ip, 64)));
@@ -104,12 +96,7 @@ public class RefreshTokenService {
     }
 
     static String hash(String raw) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(raw.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(digest);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
+        return Tokens.sha256Hex(raw);
     }
 
     private static @Nullable String truncate(@Nullable String s, int max) {

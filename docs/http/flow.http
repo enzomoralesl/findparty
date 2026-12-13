@@ -1,99 +1,306 @@
 ### Fluxo E2E da API (IntelliJ HTTP Client / VS Code REST Client)
-### Perfil dev: o ADMIN inicial é admin@findparty.local / Admin@12345 (application-dev.yml)
+### Perfil dev: o ADMIN inicial é admin@findparty.local / Admin@12345 (application-dev.yml).
+### Em dev os e-mails não são enviados: o texto, com o link e o token, sai no log da aplicação.
 
 @base = http://localhost:8080/api/v1
 
-### 1. Cadastro
+### 1. Cadastro (data de nascimento e aceite dos termos são obrigatórios; idade mínima de 18 anos)
 POST {{base}}/auth/register
 Content-Type: application/json
 
-{"name":"Ana","username":"ana","email":"ana@example.com","password":"Senha@1234","city":"São Paulo"}
+{"name":"Ana","username":"ana","email":"ana@example.com","password":"Senha@1234","city":"São Paulo",
+ "birthDate":"1996-04-12","acceptTerms":true}
 
-### 2. Login (guarde accessToken / refreshToken)
+### 2. Login (guarde accessToken / refreshToken). Cinco senhas erradas seguidas bloqueiam a conta por 15 min.
 # @name login
 POST {{base}}/auth/login
 Content-Type: application/json
 
 {"login":"ana","password":"Senha@1234"}
 
-### 3. Pedir para virar organizador
+### 3. Verificar o e-mail (copie o token do link que aparece no log)
+POST {{base}}/auth/verify-email
+Content-Type: application/json
+
+{"token":"COLE_O_TOKEN_DO_LOG"}
+
+### 3b. Esqueci a senha: a resposta é a mesma exista ou não a conta
+POST {{base}}/auth/forgot-password
+Content-Type: application/json
+
+{"email":"ana@example.com"}
+
+###
+POST {{base}}/auth/reset-password
+Content-Type: application/json
+
+{"token":"COLE_O_TOKEN_DO_LOG","newPassword":"Senha@1234"}
+
+### 4. Pedir para virar organizador
 POST {{base}}/organizer-requests
 Authorization: Bearer {{login.response.body.accessToken}}
 Content-Type: application/json
 
 {"message":"Organizo festas de techno no centro de SP desde 2019, @anatechno no Instagram."}
 
-### 4. Login como admin
+### 5. Login como admin
 # @name admin
 POST {{base}}/auth/login
 Content-Type: application/json
 
 {"login":"admin@findparty.local","password":"Admin@12345"}
 
-### 5. Admin lista e aprova (troque {id})
+### 6. Admin lista e aprova (troque o id; o body com a nota é opcional)
 GET {{base}}/admin/organizer-requests?status=PENDING
 Authorization: Bearer {{admin.response.body.accessToken}}
 
 ###
 POST {{base}}/admin/organizer-requests/1/approve
 Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
 
-### 6. Ana renova o token (o novo access token já vem com ORGANIZER)
+{"note":"perfil conferido"}
+
+### 7. Ana renova o token (o token antigo passa a dar 401 token-stale; o novo já vem com ORGANIZER)
 # @name refreshed
 POST {{base}}/auth/refresh
 Content-Type: application/json
 
 {"refreshToken":"{{login.response.body.refreshToken}}"}
 
-### 7. Criar festa publicada
+### 8. Cadastrar um local
+# @name venue
+POST {{base}}/venues
+Authorization: Bearer {{refreshed.response.body.accessToken}}
+Content-Type: application/json
+
+{"name":"Galpão 33","address":"Rua das Fábricas, 33","city":"São Paulo","latitude":-23.5275,"longitude":-46.6650,
+ "description":"Galpão industrial com dois palcos."}
+
+### 9. Criar festa publicada no local (pricing: FREE, PAID ou UNKNOWN; PAID exige priceMin e/ou priceMax)
 # @name party
 POST {{base}}/parties
 Authorization: Bearer {{refreshed.response.body.accessToken}}
 Content-Type: application/json
 
 {"title":"Techno no Galpão","startsAt":"2026-12-05T01:00:00Z","endsAt":"2026-12-05T09:00:00Z",
- "venueName":"Galpão 33","city":"São Paulo","latitude":-23.5275,"longitude":-46.6650,
- "priceMin":40,"priceMax":90,"ageRating":"DEZOITO","genres":["techno","house"],"publish":true}
+ "venueId":"{{venue.response.body.id}}",
+ "pricing":"PAID","priceMin":40,"priceMax":90,"ageRating":"DEZOITO","genres":["techno","house"],
+ "lineup":["DJ Ana","Coletivo Zona Leste"],"publish":true}
 
-### 8. Busca por raio, ordenada por distância
+### 9b. Sem local cadastrado: informe venueName, city, latitude e longitude no lugar de venueId
+POST {{base}}/parties
+Authorization: Bearer {{refreshed.response.body.accessToken}}
+Content-Type: application/json
+
+{"title":"Roda de samba","startsAt":"2026-12-06T19:00:00Z","endsAt":"2026-12-06T23:00:00Z",
+ "venueName":"Praça Central","city":"São Paulo","latitude":-23.5505,"longitude":-46.6333,
+ "pricing":"FREE","ageRating":"LIVRE","genres":["samba"]}
+
+### 10. Repetir a festa nas próximas 3 semanas (as cópias nascem como rascunho, na mesma série)
+POST {{base}}/parties/{{party.response.body.id}}/repeat
+Authorization: Bearer {{refreshed.response.body.accessToken}}
+Content-Type: application/json
+
+{"frequency":"WEEKLY","occurrences":3}
+
+###
+GET {{base}}/parties/{{party.response.body.id}}/series
+
+### 11. Busca por raio, ordenada por distância
 GET {{base}}/parties?lat=-23.5505&lng=-46.6333&radiusKm=10&sort=distance
 
-### 9. Acontecendo hoje / fim de semana / em alta
+### 11b. Busca pela área visível do mapa, por texto e por local
+GET {{base}}/parties?minLat=-23.60&minLng=-46.70&maxLat=-23.50&maxLng=-46.60&q=techno
+
+###
+GET {{base}}/parties?venueId={{venue.response.body.id}}&sort=rating
+
+### 12. Acontecendo hoje / fim de semana (no fuso de cada festa) / em alta
 GET {{base}}/parties/this-weekend?city=São Paulo
 
 ###
 GET {{base}}/parties/trending
 
-### 10. Curtir, favoritar, marcar "vou"
+### 13. Locais: busca, página e seguir
+GET {{base}}/venues?city=São Paulo&q=galp
+
+###
+PUT {{base}}/venues/{{venue.response.body.id}}/follow
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+### 14. Curtir (público), favoritar (lista particular) e marcar "vou"
 PUT {{base}}/parties/{{party.response.body.id}}/like
-Authorization: Bearer {{refreshed.response.body.accessToken}}
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+###
+PUT {{base}}/parties/{{party.response.body.id}}/favorite
+Authorization: Bearer {{admin.response.body.accessToken}}
 
 ###
 PUT {{base}}/parties/{{party.response.body.id}}/attendance
-Authorization: Bearer {{refreshed.response.body.accessToken}}
+Authorization: Bearer {{admin.response.body.accessToken}}
 Content-Type: application/json
 
 {"status":"GOING"}
 
-### 11. Comentar
-POST {{base}}/parties/{{party.response.body.id}}/comments
+### 14b. Quem vai (exige login; cada pessoa aparece conforme a privacidade que escolheu)
+GET {{base}}/parties/{{party.response.body.id}}/attendees?status=GOING
 Authorization: Bearer {{refreshed.response.body.accessToken}}
+
+###
+PATCH {{base}}/users/me
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{"attendanceVisibility":"EVERYONE"}
+
+### 15. Comentar
+POST {{base}}/parties/{{party.response.body.id}}/comments
+Authorization: Bearer {{admin.response.body.accessToken}}
 Content-Type: application/json
 
 {"text":"Quem vai?"}
 
-### 12. Upload de imagem: presign → PUT no uploadUrl → usar a key
+### 16. Adiar a festa (sai das buscas e avisa quem marcou "vou" ou favoritou) e remarcar
+POST {{base}}/parties/{{party.response.body.id}}/postpone
+Authorization: Bearer {{refreshed.response.body.accessToken}}
+Content-Type: application/json
+
+{"reason":"Problema no sistema de som"}
+
+###
+POST {{base}}/parties/{{party.response.body.id}}/reschedule
+Authorization: Bearer {{refreshed.response.body.accessToken}}
+Content-Type: application/json
+
+{"startsAt":"2026-12-12T01:00:00Z","endsAt":"2026-12-12T09:00:00Z"}
+
+### 17. Notificações de quem ia
+GET {{base}}/notifications?unread=true
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+###
+GET {{base}}/notifications/unread-count
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+###
+POST {{base}}/notifications/read-all
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+### 18. Seguir (resposta {"status":"FOLLOWING"} em conta aberta) e buscar pessoas
+PUT {{base}}/users/ana/follow
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+###
+GET {{base}}/users?q=an
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+### Bloqueio só entre usuários comuns: a Ana, organizadora, recebe 403 "block-not-allowed" (e ninguém bloqueia um ADMIN).
+### Entre dois usuários comuns, PUT /users/{username}/block esconde os perfis um do outro (404) e o conteúdo
+### de quem foi bloqueado vem com "hiddenByBlock": true para quem bloqueou.
+PUT {{base}}/users/admin/block
+Authorization: Bearer {{refreshed.response.body.accessToken}}
+
+### 18a. Menção: a resposta traz "mentions":[{"handle":"ana","username":"ana"}] e a Ana recebe COMMENT_MENTION.
+### Entre duas pessoas que se bloquearam, o @ fica como texto comum, sem link e sem aviso.
+POST {{base}}/parties/{{party.response.body.id}}/comments
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{"text":"Bora, @ana?"}
+
+### 18b. Conta privada: Ana fecha a conta; seguir passa a criar um pedido ({"status":"REQUESTED"})
+PATCH {{base}}/users/me
+Authorization: Bearer {{refreshed.response.body.accessToken}}
+Content-Type: application/json
+
+{"privateAccount":true}
+
+###
+DELETE {{base}}/users/ana/follow
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+###
+PUT {{base}}/users/ana/follow
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+### Ana vê os pedidos e aceita (ou recusa com DELETE /users/me/follow-requests/{username})
+GET {{base}}/users/me/follow-requests
+Authorization: Bearer {{refreshed.response.body.accessToken}}
+
+###
+POST {{base}}/users/me/follow-requests/admin/accept
+Authorization: Bearer {{refreshed.response.body.accessToken}}
+
+### Remover um seguidor
+DELETE {{base}}/users/me/followers/admin
+Authorization: Bearer {{refreshed.response.body.accessToken}}
+
+### Reabrir a conta aceita os pedidos pendentes
+PATCH {{base}}/users/me
+Authorization: Bearer {{refreshed.response.body.accessToken}}
+Content-Type: application/json
+
+{"privateAccount":false}
+
+### 19. Feed (de quem eu sigo; vazio traz "suggestions" com festas em alta)
+GET {{base}}/feed
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+### 20. Upload de imagem: presign → PUT no uploadUrl → usar a key (AVATAR, PARTY_IMAGE, POST_IMAGE ou VENUE_IMAGE)
 POST {{base}}/uploads/presign
 Authorization: Bearer {{refreshed.response.body.accessToken}}
 Content-Type: application/json
 
 {"purpose":"PARTY_IMAGE","contentType":"image/jpeg","sizeBytes":123456}
 
-### 13. Feed (de quem eu sigo)
-GET {{base}}/feed
+### 21. Depois da festa: "fui", avaliar (até 60 dias) e a resposta do organizador (troque o ratingId)
+PUT {{base}}/parties/{{party.response.body.id}}/attendance
 Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
 
-### 14. Admin: disparar sincronização e ver histórico
+{"status":"ATTENDED"}
+
+###
+PUT {{base}}/parties/{{party.response.body.id}}/ratings/me
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{"score":4,"text":"Som ótimo, fila grande no bar."}
+
+###
+PUT {{base}}/parties/{{party.response.body.id}}/ratings/00000000-0000-0000-0000-000000000000/reply
+Authorization: Bearer {{refreshed.response.body.accessToken}}
+Content-Type: application/json
+
+{"text":"Obrigada! Na próxima teremos dois bares."}
+
+### 22. Conta: trocar username (1 vez a cada 30 dias), pedir troca de e-mail e exportar os dados
+PUT {{base}}/users/me/username
+Authorization: Bearer {{refreshed.response.body.accessToken}}
+Content-Type: application/json
+
+{"username":"ana.techno"}
+
+###
+POST {{base}}/users/me/email
+Authorization: Bearer {{refreshed.response.body.accessToken}}
+Content-Type: application/json
+
+{"newEmail":"ana.nova@example.com","password":"Senha@1234"}
+
+###
+POST {{base}}/auth/confirm-email-change
+Content-Type: application/json
+
+{"token":"COLE_O_TOKEN_DO_LOG"}
+
+###
+GET {{base}}/users/me/export
+Authorization: Bearer {{refreshed.response.body.accessToken}}
+
+### 23. Admin: disparar sincronização e ver histórico
 POST {{base}}/admin/sync-runs
 Authorization: Bearer {{admin.response.body.accessToken}}
 Content-Type: application/json
@@ -104,7 +311,22 @@ Content-Type: application/json
 GET {{base}}/admin/sync-runs
 Authorization: Bearer {{admin.response.body.accessToken}}
 
-### 15. Denunciar um comentário (troque o id) e moderar
+### 24. Reivindicar uma festa importada (troque o id) e a decisão do admin
+POST {{base}}/parties/00000000-0000-0000-0000-000000000000/claims
+Authorization: Bearer {{refreshed.response.body.accessToken}}
+Content-Type: application/json
+
+{"message":"Sou a produtora deste evento; o site oficial é https://exemplo.com/evento."}
+
+###
+GET {{base}}/admin/party-claims?status=PENDING
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+###
+POST {{base}}/admin/party-claims/1/approve
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+### 25. Denunciar (PARTY, COMMENT, POST ou RATING; troque o id) e moderar
 POST {{base}}/reports
 Authorization: Bearer {{login.response.body.accessToken}}
 Content-Type: application/json
@@ -121,3 +343,25 @@ Authorization: Bearer {{admin.response.body.accessToken}}
 Content-Type: application/json
 
 {"action":"REMOVE_CONTENT","note":"spam confirmado"}
+
+### Festa removida pela moderação: para o público, 410 Gone (code "party-removed"), sem o motivo
+GET {{base}}/parties/00000000-0000-0000-0000-000000000000
+
+### 26. Trilha de auditoria da moderação
+GET {{base}}/admin/audit-log?targetType=PARTY
+Authorization: Bearer {{admin.response.body.accessToken}}
+
+### 27. Banir (reversível) e reativar um usuário (troque o id; GET /admin/users?q= mostra o id)
+### Banido: perfil 404 para os demais, conteúdo oculto, avaliações fora da média, festas futuras SUSPENSA
+PATCH {{base}}/admin/users/2/status
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{"enabled":false}
+
+###
+PATCH {{base}}/admin/users/2/status
+Authorization: Bearer {{admin.response.body.accessToken}}
+Content-Type: application/json
+
+{"enabled":true}

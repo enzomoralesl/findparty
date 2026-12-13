@@ -15,7 +15,9 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @Configuration(proxyBeanMethods = false)
 @EnableAsync
 @EnableScheduling
-@EnableResilientMethods
+// proxy por classe: o @Retryable fica no método da implementação (TicketmasterEventProvider), e com proxy por
+// interface (o padrão) a chamada chega pelo método de EventProvider, que não tem a anotação: não haveria retry.
+@EnableResilientMethods(proxyTargetClass = true)
 public class CoreConfig {
 
     @Bean

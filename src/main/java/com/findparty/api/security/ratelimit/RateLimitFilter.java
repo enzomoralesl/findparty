@@ -58,6 +58,10 @@ public class RateLimitFilter extends OncePerRequestFilter {
         if (path.endsWith("/auth/login")) return RateLimitPolicy.LOGIN;
         if (path.endsWith("/auth/register")) return RateLimitPolicy.REGISTER;
         if (path.endsWith("/auth/refresh")) return RateLimitPolicy.REFRESH;
+        if (path.endsWith("/auth/forgot-password") || path.endsWith("/auth/resend-verification")
+                || path.endsWith("/users/me/email")) {
+            return RateLimitPolicy.ACCOUNT_MAIL;
+        }
         if (path.endsWith("/uploads/presign")) return RateLimitPolicy.PRESIGN;
         if (path.endsWith("/reports")) return RateLimitPolicy.REPORT;
         if (path.startsWith("/api/")) return RateLimitPolicy.WRITE;
@@ -71,7 +75,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
                 return "u:" + user.id();
             }
         }
-        // com server.forward-headers-strategy=framework, getRemoteAddr já reflete o X-Forwarded-For confiável
+        // em prod (server.forward-headers-strategy=native) getRemoteAddr já reflete o X-Forwarded-For de proxies
+        // confiáveis; fora de prod o header é ignorado
         return "ip:" + request.getRemoteAddr();
     }
 }

@@ -6,7 +6,6 @@ import com.findparty.api.dto.request.user.OrganizerRequestCreate;
 import com.findparty.api.dto.response.user.OrganizerRequestResponse;
 import com.findparty.api.security.AuthenticatedUser;
 import com.findparty.api.security.CurrentUser;
-import com.findparty.api.service.user.CurrentUserService;
 import com.findparty.api.service.user.OrganizerRequestService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -24,11 +23,9 @@ import org.springframework.web.bind.annotation.RestController;
 public class OrganizerRequestController {
 
     private final OrganizerRequestService service;
-    private final CurrentUserService currentUser;
 
-    public OrganizerRequestController(OrganizerRequestService service, CurrentUserService currentUser) {
+    public OrganizerRequestController(OrganizerRequestService service) {
         this.service = service;
-        this.currentUser = currentUser;
     }
 
     @PostMapping
@@ -36,12 +33,12 @@ public class OrganizerRequestController {
     @Operation(summary = "Solicita o papel de ORGANIZER (aprovação por um ADMIN)")
     public OrganizerRequestResponse create(@CurrentUser AuthenticatedUser me,
                                            @Valid @RequestBody OrganizerRequestCreate request) {
-        return service.create(currentUser.require(me), request);
+        return service.create(me, request);
     }
 
     @GetMapping("/me")
     @Operation(summary = "Status da minha última solicitação")
     public OrganizerRequestResponse mine(@CurrentUser AuthenticatedUser me) {
-        return service.mine(currentUser.require(me));
+        return service.mine(me);
     }
 }

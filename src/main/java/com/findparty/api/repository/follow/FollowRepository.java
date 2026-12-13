@@ -36,13 +36,46 @@ public interface FollowRepository extends JpaRepository<Follow, Long> {
 
     long countByFollowerId(Long followerId);
 
-    @Query(value = "select f.follower from Follow f where f.followee.id = :userId and f.follower.deletedAt is null order by f.createdAt desc",
-            countQuery = "select count(f) from Follow f where f.followee.id = :userId and f.follower.deletedAt is null")
-    Page<User> findFollowers(@Param("userId") Long userId, Pageable pageable);
+    /**
+     * Seguidores visíveis para quem está vendo: sem contas excluídas ou banidas e sem quem tem bloqueio com quem
+     * está vendo, em qualquer sentido ({@code blockFilterId}, -1 = sem filtro).
+     */
+    @Query(value = """
+            select f.follower from Follow f
+            where f.followee.id = :userId and f.follower.deletedAt is null and f.follower.enabled = true
+              and not exists (select 1 from UserBlock b
+                              where (b.blocker = f.follower and b.blocked.id = :blockFilterId)
+                                 or (b.blocked = f.follower and b.blocker.id = :blockFilterId))
+            order by f.createdAt desc
+            """,
+            countQuery = """
+            select count(f) from Follow f
+            where f.followee.id = :userId and f.follower.deletedAt is null and f.follower.enabled = true
+              and not exists (select 1 from UserBlock b
+                              where (b.blocker = f.follower and b.blocked.id = :blockFilterId)
+                                 or (b.blocked = f.follower and b.blocker.id = :blockFilterId))
+            """)
+    Page<User> findFollowers(@Param("userId") Long userId, @Param("blockFilterId") long blockFilterId,
+                             Pageable pageable);
 
-    @Query(value = "select f.followee from Follow f where f.follower.id = :userId and f.followee.deletedAt is null order by f.createdAt desc",
-            countQuery = "select count(f) from Follow f where f.follower.id = :userId and f.followee.deletedAt is null")
-    Page<User> findFollowing(@Param("userId") Long userId, Pageable pageable);
+    /** Quem o usuário segue, com os mesmos filtros de {@link #findFollowers}. */
+    @Query(value = """
+            select f.followee from Follow f
+            where f.follower.id = :userId and f.followee.deletedAt is null and f.followee.enabled = true
+              and not exists (select 1 from UserBlock b
+                              where (b.blocker = f.followee and b.blocked.id = :blockFilterId)
+                                 or (b.blocked = f.followee and b.blocker.id = :blockFilterId))
+            order by f.createdAt desc
+            """,
+            countQuery = """
+            select count(f) from Follow f
+            where f.follower.id = :userId and f.followee.deletedAt is null and f.followee.enabled = true
+              and not exists (select 1 from UserBlock b
+                              where (b.blocker = f.followee and b.blocked.id = :blockFilterId)
+                                 or (b.blocked = f.followee and b.blocker.id = :blockFilterId))
+            """)
+    Page<User> findFollowing(@Param("userId") Long userId, @Param("blockFilterId") long blockFilterId,
+                             Pageable pageable);
 
     /** Dentre {@code candidateIds}, quais o usuário segue (para preencher "followedByMe" numa página). */
     @Query("select f.followee.id from Follow f where f.follower.id = :followerId and f.followee.id in :candidateIds")

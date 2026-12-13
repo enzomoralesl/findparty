@@ -24,17 +24,23 @@ O que você precisa ter em mente sobre a estrutura:
 - A API tem prefixo `/api/v1`, aplicado em `WebConfig`. Erros saem como Problem Details com um campo `code`.
 - Os mappers são classes `@Component` escritas à mão. Não há MapStruct nem Lombok.
 - Migrations Flyway em `src/main/resources/db/migration`. Uma migration já aplicada não é editada; mudança de schema é sempre um arquivo novo `V<n>__descricao.sql`.
+- Os services publicam eventos de domínio (`DomainEvent`). Feed, notificações e e-mails são gerados por consumidores assíncronos, depois do commit (`ActivityRecorder`, `NotificationRecorder`, `MailDispatcher`). Um efeito colateral novo entra como consumidor de evento, não dentro do service que executa a ação.
 
 ## Regras que já custaram um bug
 
 Cada uma destas veio de um problema real encontrado na validação do projeto:
 
 - **Records de request não usam tipos primitivos.** O Jackson 3 rejeita o JSON inteiro quando falta um campo `boolean` ou `int`. Use `@Nullable Boolean` / `Integer` e trate a ausência no service.
-- **O papel do usuário viaja no JWT e pode ficar defasado.** Endpoints autenticados obtêm o usuário por `CurrentUserService.require(...)`, que confere no banco se a conta está ativa e se o papel ainda é o do token. Um endpoint novo que exige login deve passar por ele; tudo em `/admin/**` já é coberto pelo `AdminAccessInterceptor`.
-- **Contadores na festa são atualizados só por `UPDATE ... SET x = x + :delta`** nos repositories, nunca lendo e regravando a entidade. Na entidade `Party` esses campos são somente leitura.
-- **Autorização por dono do recurso fica no service**, via `ResourceAuthorization`, para ser testável sem subir o Spring.
+- **O papel do usuário viaja no JWT e pode ficar defasado.** O controller recebe só o principal do token (`@CurrentUser AuthenticatedUser`) e o entrega ao service, que chama `CurrentUserService.require(principal)` (ou `optional(...)` nas rotas públicas). Esse método confere no banco se a conta está ativa e se o papel ainda é o do token. Tudo em `/admin/**` também passa pelo `AdminAccessInterceptor`. O controller nunca carrega nem recebe a entidade `User`; o `ArchitectureTest` falha se ele chamar um método que troque entidades.
+- **Anotação em método de classe que implementa interface pode ser ignorada.** O `@Retryable` do `TicketmasterEventProvider` não tinha efeito enquanto o proxy era criado pela interface `EventProvider`. Por isso o `CoreConfig` usa `@EnableResilientMethods(proxyTargetClass = true)`. Ao acrescentar um comportamento por anotação (retry, limite de concorrência), escreva um teste que prove o comportamento com a configuração real, como o `TicketmasterEventProviderTest`.
+- **Um status novo precisa ser conferido em todas as consultas.** Quando a festa ganhou o status `REMOVIDA`, ela continuou aparecendo no feed e em listas que só filtravam `RASCUNHO`. Ao criar um status ou um estado de visibilidade, procure todas as consultas que listam aquela entidade, inclusive as que chegam nela por outra tabela (favoritos, presenças, posts, avaliações, atividades).
+- **Contadores são atualizados só por `UPDATE ... SET x = x + :delta`** nos repositories, nunca lendo e regravando a entidade. Na entidade `Party` esses campos são somente leitura.
+- **Permissão e visibilidade moram nas políticas de `security/`** (`OrganizerPolicy`, `AccountStatePolicy`, `BlockPolicy`, `ContentVisibilityPolicy`, `ContentModerationPolicy`), testáveis sem subir o Spring. Antes elas estavam espalhadas pelos services e se contradiziam (um organizador rebaixado ainda moderava comentários; um banido continuava visível pelo link). Nunca teste papel, dono, estado da conta, bloqueio ou conta privada direto no service ou numa consulta: pergunte à política e, se faltar um método, crie-o lá. Uma regra nova de visibilidade entra também na matriz do `ContentVisibilityPolicyTest`.
+- **As 8 decisões da seção 5.1 do `CLAUDE.md` foram tomadas pelo dono do projeto.** Não mude nenhuma sem que ele peça; se uma mudança pedida conflitar com elas, aponte o conflito antes de implementar.
+- **O cliente não escolhe coluna de ordenação.** As listagens recebem `PageQuery` (`page` e `size`) e definem a ordem no service ou no repository. Não exponha `Pageable` nem `?sort=` livre em controller.
 - **Versões de dependência precisam existir.** Antes de fixar uma versão fora do gerenciamento do Spring Boot, confirme que ela está publicada no Maven Central.
-- **SQL nativo usa `cast(x as tipo)`**, não `x::tipo`, porque `:` é o marcador de parâmetro nas queries nativas.
+- **SQL nativo usa `cast(x as tipo)`**, não `x::tipo`, porque `:` é o marcador de parâmetro nas queries nativas. Não passe `null` como parâmetro de query nativa; use um valor sentinela com `nullif`.
+- **Não há perfil padrão.** A aplicação se recusa a subir sem `SPRING_PROFILES_ACTIVE`, e segredos não têm valor padrão fora de `dev` e `test`. Não reintroduza um padrão "conveniente".
 
 ## Como rodar os testes
 
@@ -56,21 +62,25 @@ Há dois grupos de teste, e a diferença importa para o que você pode afirmar:
 
 Antes de rodar o segundo grupo, verifique se há Docker disponível. Se não houver, rode só o primeiro e diga no relatório que migrations, SQL nativo e busca geográfica **não foram validados**. Nunca descreva o resultado do primeiro grupo como "todos os testes passam".
 
+O `ContextSmokeTest` valida a sintaxe de todo o JPQL na inicialização, mas não executa SQL nativo nem as migrations: uma query nativa nova só é exercitada por um `*IntegrationTest`.
+
 Ao mudar código:
 
 - Rode os testes sem Docker depois de cada mudança relevante, e sempre antes de dizer que terminou.
-- Regra de negócio nova ou alterada ganha teste unitário no service correspondente. Endpoint novo ganha ao menos os casos de 401/403 e de validação. Query nativa ou migration nova ganha um `*IntegrationTest`, mesmo que você não consiga rodá-lo agora.
+- Regra de negócio nova ou alterada ganha teste unitário no service correspondente. Use `TestFixtures`: `user(...)`, `party(...)`, `props()`, `principal(user)` e `currentUser(users...)`, que devolve um `CurrentUserService` falso para os usuários informados.
+- Endpoint novo ganha ao menos os casos de 401/403 e de validação. Query nativa ou migration nova ganha um `*IntegrationTest`, mesmo que você não consiga rodá-lo agora.
 - Se um teste falhar, leia a causa no relatório do surefire antes de mexer em qualquer coisa. Não altere a expectativa de um teste para fazê-lo passar sem entender se o erro está no teste ou no código; diga qual dos dois era.
 
 ## Como manter as documentações em sincronia
 
-Três arquivos descrevem o sistema e precisam concordar entre si e com o código:
+Estes arquivos descrevem o sistema e precisam concordar entre si e com o código:
 
 | Arquivo | Papel | Atualize quando mudar |
 |---|---|---|
 | `CLAUDE.md` | Plano detalhado e referência completa | Qualquer classe, tabela, endpoint, regra, limite, job, dependência ou teste |
 | `docs/ARQUITETURA.md` | Explicação narrativa do sistema | Comportamento visível, rotas, regras, limites, jobs, estado da validação |
 | `README.md` | Como rodar, testar e configurar | Comandos, requisitos, variáveis de ambiente, métricas |
+| `docs/dominios/*.md` | Um documento por domínio: arquitetura, endpoints, regras e pontos de atenção | Qualquer mudança no domínio correspondente (o índice está em `docs/dominios/README.md`) |
 
 `docs/http/flow.http` acompanha mudanças de rota ou de corpo de requisição.
 
@@ -81,6 +91,7 @@ Uma mudança só está pronta quando os documentos afetados foram atualizados na
 - **Endpoints:** extraia as anotações `@GetMapping`, `@PostMapping`, `@PutMapping`, `@PatchMapping` e `@DeleteMapping` dos controllers (com o `@RequestMapping` da classe, o status e os parâmetros) e compare com a seção 4 do `CLAUDE.md` e a seção 6 do `ARQUITETURA.md`.
 - **Limites, prazos e frequências:** procure as constantes e anotações (`@Size`, `Duration.of...`, `@Scheduled`, `RateLimitPolicy`, valores em `application*.yml`) e compare com cada número citado nos documentos.
 - **Regras de rota:** compare `SecurityConfig` com o que os documentos dizem ser público, autenticado ou de ADMIN.
+- **Variáveis de ambiente:** compare os `${...}` de `application-prod.yml` com a tabela do `README.md`.
 - **Dependências e versões:** compare o `pom.xml` e `.mvn/wrapper/maven-wrapper.properties` com a seção de stack.
 - **Testes:** compare os arquivos de teste com a tabela de testes, e atualize a contagem e a data da validação quando rodar a suíte.
 
@@ -93,6 +104,7 @@ Ao escrever nos documentos, descreva o que o código faz hoje. Não registre int
 - Não suba nem derrube serviços na máquina (Docker, banco) sem que peçam. Verificar se existem é permitido.
 - Não mude comportamento da API, schema ou regra de negócio além do que foi pedido. Se encontrar um problema fora do escopo, relate em vez de corrigir por conta própria; a exceção é um erro que impede o build ou os testes de rodarem, que você corrige e explica.
 - Segredos nunca entram em código nem em documento. Os valores padrão de desenvolvimento ficam restritos ao perfil `dev`.
+- Em aberto por decisão do dono do projeto (seção 11 do `CLAUDE.md`): push e e-mail de notificação, menções em avaliações. Não implemente sem que ele peça.
 
 ## O que entregar ao terminar
 

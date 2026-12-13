@@ -18,15 +18,97 @@ import org.springframework.data.repository.query.Param;
 
 public interface PartyRepository extends JpaRepository<Party, Long>, PartySearchRepository {
 
-    @EntityGraph(attributePaths = {"organizer", "genres"})
+    @EntityGraph(attributePaths = {"organizer", "genres", "venue"})
     Optional<Party> findByPublicId(UUID publicId);
-
-    @EntityGraph(attributePaths = {"organizer", "genres"})
-    List<Party> findAllByIdIn(Collection<Long> ids);
 
     Optional<Party> findByProviderAndExternalId(String provider, String externalId);
 
     Page<Party> findByOrganizerId(Long organizerId, Pageable pageable);
+
+    /** Fusos em uso nas festas publicadas: "hoje" e "fim de semana" são calculados no fuso de cada festa. */
+    @Query("select distinct p.timezone from Party p where p.status = PUBLICADA")
+    List<String> findPublishedTimezones();
+
+    @Query("select p from Party p where p.seriesId = :seriesId and p.status in :statuses order by p.startsAt asc")
+    List<Party> findBySeries(@Param("seriesId") UUID seriesId, @Param("statuses") Collection<PartyStatus> statuses);
+
+    // ---- listagens públicas por organizador e por local ----
+
+    @Query("""
+            select p from Party p
+            where p.organizer.id = :organizerId
+              and (p.status = ADIADA or (p.status = PUBLICADA and p.endsAt >= :now))
+            order by p.startsAt asc
+            """)
+    Page<Party> findUpcomingByOrganizer(@Param("organizerId") Long organizerId, @Param("now") Instant now, Pageable pageable);
+
+    @Query("""
+            select p from Party p
+            where p.organizer.id = :organizerId
+              and (p.status in (ENCERRADA, CANCELADA) or (p.status = PUBLICADA and p.endsAt < :now))
+            order by p.startsAt desc
+            """)
+    Page<Party> findPastByOrganizer(@Param("organizerId") Long organizerId, @Param("now") Instant now, Pageable pageable);
+
+    @Query("""
+            select p from Party p
+            where p.venue.id = :venueId
+              and (p.status = ADIADA or (p.status = PUBLICADA and p.endsAt >= :now))
+            order by p.startsAt asc
+            """)
+    Page<Party> findUpcomingByVenue(@Param("venueId") Long venueId, @Param("now") Instant now, Pageable pageable);
+
+    @Query("""
+            select p from Party p
+            where p.venue.id = :venueId
+              and (p.status in (ENCERRADA, CANCELADA) or (p.status = PUBLICADA and p.endsAt < :now))
+            order by p.startsAt desc
+            """)
+    Page<Party> findPastByVenue(@Param("venueId") Long venueId, @Param("now") Instant now, Pageable pageable);
+
+    // ---- festas de um organizador que sai da plataforma ----
+
+    @Query("""
+            select p from Party p
+            where p.organizer.id = :organizerId
+              and (p.status = ADIADA or (p.status = PUBLICADA and p.endsAt >= :now))
+            """)
+    List<Party> findUpcomingOwnedBy(@Param("organizerId") Long organizerId, @Param("now") Instant now);
+
+    /** Como {@link #findUpcomingOwnedBy}, mais as suspensas: tudo o que é cancelado quando a conta é excluída. */
+    @Query("""
+            select p from Party p
+            where p.organizer.id = :organizerId
+              and (p.status in (ADIADA, SUSPENSA) or (p.status = PUBLICADA and p.endsAt >= :now))
+            """)
+    List<Party> findOpenOwnedBy(@Param("organizerId") Long organizerId, @Param("now") Instant now);
+
+    @Query("select p from Party p where p.organizer.id = :organizerId and p.status = SUSPENSA")
+    List<Party> findSuspendedOwnedBy(@Param("organizerId") Long organizerId);
+
+    /**
+     * Recalcula soma e contagem de avaliações das festas informadas, contando só as avaliações de contas
+     * ativas. Usado quando uma conta é banida, reativada ou excluída.
+     */
+    @Modifying(flushAutomatically = true)
+    @Query(value = """
+            update parties p
+            set rating_sum = s.total, rating_count = s.cnt
+            from (select pp.id as party_id,
+                         coalesce(sum(r.score) filter (where u.enabled and u.deleted_at is null), 0) as total,
+                         count(r.id) filter (where u.enabled and u.deleted_at is null) as cnt
+                  from parties pp
+                  left join ratings r on r.party_id = pp.id
+                  left join users u on u.id = r.user_id
+                  where pp.id in (:partyIds)
+                  group by pp.id) s
+            where p.id = s.party_id
+            """, nativeQuery = true)
+    int recomputeRatings(@Param("partyIds") Collection<Long> partyIds);
+
+    @Modifying
+    @Query("delete from Party p where p.organizer.id = :organizerId and p.status = RASCUNHO")
+    int deleteDraftsOf(@Param("organizerId") Long organizerId);
 
     // ---- contadores atômicos (nunca read-modify-write) ----
 
@@ -90,7 +172,10 @@ public interface PartyRepository extends JpaRepository<Party, Long>, PartySearch
             """, nativeQuery = true)
     int recomputeTrending();
 
-    /** Festas importadas que não apareceram nesta execução do sync (dentro do raio da cidade). */
+    /**
+     * Festas importadas e futuras, dentro do raio da cidade, que não vieram nesta execução completa do sync.
+     * Depois de {@code app.sync.stale-after-missed-runs} faltas seguidas a festa é exibida como "não confirmada".
+     */
     @Modifying
     @Query(value = """
             update parties set missed_syncs = missed_syncs + 1

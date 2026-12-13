@@ -24,6 +24,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
             """)
     Optional<User> findActiveByLogin(@Param("login") String login);
 
+    @Query("select u from User u where lower(u.email) = lower(:email) and u.deletedAt is null")
+    Optional<User> findActiveByEmail(@Param("email") String email);
+
     @Query("select u from User u where u.publicId = :publicId and u.deletedAt is null")
     Optional<User> findActiveByPublicId(@Param("publicId") UUID publicId);
 
@@ -35,14 +38,34 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     boolean existsByRole(Role role);
 
+    /** Contas que podem ser mencionadas: ativas (nem banidas nem excluídas). Usernames já em minúsculas. */
+    @Query("select u from User u where u.username in :usernames and u.deletedAt is null and u.enabled = true")
+    List<User> findMentionable(@Param("usernames") Collection<String> usernames);
+
+    /** Busca administrativa (inclui e-mail). A ordenação é fixa: o cliente não escolhe a coluna. */
     @Query("""
             select u from User u
             where u.deletedAt is null and (
                 lower(u.username) like lower(concat('%', :q, '%'))
                 or lower(u.email) like lower(concat('%', :q, '%'))
                 or lower(u.name) like lower(concat('%', :q, '%')))
+            order by u.createdAt desc, u.id desc
             """)
     Page<User> search(@Param("q") String q, Pageable pageable);
 
-    List<User> findAllByIdIn(Collection<Long> ids);
+    /**
+     * Busca pública de pessoas por nome ou username, com a mesma regra do perfil (ContentVisibilityPolicy):
+     * contas banidas e excluídas não aparecem, nem quem tem bloqueio com quem está buscando, em qualquer
+     * sentido ({@code blockFilterId}, -1 = sem filtro). Contas privadas aparecem: só o conteúdo delas é fechado.
+     */
+    @Query("""
+            select u from User u
+            where u.deletedAt is null and u.enabled = true
+              and (lower(u.username) like concat('%', :q, '%') or lower(u.name) like concat('%', :q, '%'))
+              and not exists (select 1 from UserBlock b
+                              where (b.blocker = u and b.blocked.id = :blockFilterId)
+                                 or (b.blocked = u and b.blocker.id = :blockFilterId))
+            order by u.username asc
+            """)
+    Page<User> searchPublic(@Param("q") String q, @Param("blockFilterId") long blockFilterId, Pageable pageable);
 }

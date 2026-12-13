@@ -24,6 +24,8 @@
         <awssdk.version>2.31.0</awssdk.version>
         <archunit.version>1.4.1</archunit.version>
         <jspecify.version>1.0.0</jspecify.version>
+        <!-- "mvnw spring-boot:run" sobe em dev; sobrescreva com -Dspring-boot.run.profiles=... -->
+        <spring-boot.run.profiles>dev</spring-boot.run.profiles>
     </properties>
 
     <dependencyManagement>
@@ -98,6 +100,12 @@
         <dependency>
             <groupId>com.github.ben-manes.caffeine</groupId>
             <artifactId>caffeine</artifactId>
+        </dependency>
+
+        <!-- E-mail (verificação de conta, recuperação de senha) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
         </dependency>
 
         <!-- Storage S3 compatível -->

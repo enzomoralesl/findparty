@@ -41,7 +41,8 @@ class AuthFlowIntegrationTest extends AbstractIntegrationTest {
     void duplicateUsernameIsConflict() throws Exception {
         register("bob", "Senha@1234");
         mvc.perform(post(API + "/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
-                        {"name":"Outro","username":"BOB","email":"outro@test.dev","password":"Senha@1234","city":"Rio"}
+                        {"name":"Outro","username":"BOB","email":"outro@test.dev","password":"Senha@1234","city":"Rio",
+                         "birthDate":"1995-05-20","acceptTerms":true}
                         """))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("username-taken"));

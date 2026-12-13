@@ -18,10 +18,14 @@ import com.findparty.api.integration.events.EventProvider;
 import com.findparty.api.integration.events.EventQuery;
 import com.findparty.api.integration.events.ExternalEvent;
 import com.findparty.api.integration.events.ProviderPage;
+import com.findparty.api.model.audit.ModerationActionType;
 import com.findparty.api.model.sync.SyncRun;
 import com.findparty.api.model.sync.SyncRunStatus;
 import com.findparty.api.model.sync.SyncTrigger;
 import com.findparty.api.model.user.User;
+import com.findparty.api.security.AuthenticatedUser;
+import com.findparty.api.service.audit.AuditService;
+import com.findparty.api.service.user.CurrentUserService;
 import com.findparty.api.util.TextUtils;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -44,22 +48,28 @@ public class PartySyncService {
     private final PartyUpsertService upserts;
     private final SyncJobRunner jobRunner;
     private final SyncMetrics metrics;
+    private final CurrentUserService currentUser;
+    private final AuditService audit;
     private final AppProperties props;
     private final Clock clock;
 
     public PartySyncService(List<EventProvider> providers, SyncRunService runs, PartyUpsertService upserts,
-                            SyncJobRunner jobRunner, SyncMetrics metrics, AppProperties props, Clock clock) {
+                            SyncJobRunner jobRunner, SyncMetrics metrics, CurrentUserService currentUser,
+                            AuditService audit, AppProperties props, Clock clock) {
         this.providers = providers;
         this.runs = runs;
         this.upserts = upserts;
         this.jobRunner = jobRunner;
         this.metrics = metrics;
+        this.currentUser = currentUser;
+        this.audit = audit;
         this.props = props;
         this.clock = clock;
     }
 
     /** Disparo manual (ADMIN): cria as execuções e roda em background. */
-    public List<SyncRunResponse> trigger(User admin, SyncTriggerRequest req) {
+    public List<SyncRunResponse> trigger(AuthenticatedUser principal, SyncTriggerRequest req) {
+        User admin = currentUser.require(principal);
         List<EventProvider> selected = providers.stream()
                 .filter(EventProvider::isEnabled)
                 .filter(p -> req.provider() == null || p.id().equals(req.provider()))
@@ -72,6 +82,8 @@ public class PartySyncService {
         List<SyncRunResponse> started = new ArrayList<>();
         for (EventProvider provider : selected) {
             SyncRun run = runs.start(provider.id(), SyncTrigger.MANUAL, admin.getId(), cityNames(cities));
+            audit.record(admin, ModerationActionType.SYNC_TRIGGERED, "SYNC", run.getId(),
+                    provider.id() + ": " + cityNames(cities));
             jobRunner.runAsync(() -> execute(run.getId(), run.getStartedAt(), provider, cities));
             started.add(runs.getSummary(run.getId()));
         }
@@ -105,8 +117,13 @@ public class PartySyncService {
             Instant to = from.plus(Duration.ofDays(props.sync().daysAhead()));
             for (AppProperties.City city : cities) {
                 try {
-                    total = total.plus(syncCity(runId, provider, city, from, to, resolver));
-                    upserts.markMissing(provider.id(), startedAt, city.latitude(), city.longitude(), city.radiusKm());
+                    CityResult result = syncCity(runId, provider, city, from, to, resolver);
+                    total = total.plus(result.counters());
+                    // só conta como "faltou" quando a cidade veio inteira; se a busca foi cortada pelo limite
+                    // de páginas, um evento ausente pode simplesmente não ter sido alcançado
+                    if (result.complete()) {
+                        upserts.markMissing(provider.id(), startedAt, city.latitude(), city.longitude(), city.radiusKm());
+                    }
                 } catch (ExternalProviderException e) {
                     if (e.getKind() == ExternalProviderException.Kind.AUTH) {
                         throw e;
@@ -131,10 +148,11 @@ public class PartySyncService {
         }
     }
 
-    private SyncRunService.Counters syncCity(Long runId, EventProvider provider, AppProperties.City city,
-                                             Instant from, Instant to, PartyUpsertService.GenreResolver resolver) {
+    private CityResult syncCity(Long runId, EventProvider provider, AppProperties.City city,
+                                Instant from, Instant to, PartyUpsertService.GenreResolver resolver) {
         EventQuery query = new EventQuery(city.name(), city.latitude(), city.longitude(), city.radiusKm(), from, to);
         int fetched = 0, created = 0, updated = 0, skipped = 0, failed = 0;
+        boolean complete = false;
         for (int page = 0; page < props.sync().pagesPerCity(); page++) {
             ProviderPage result = provider.fetch(query, page);
             fetched += result.events().size() + result.skipped().size();
@@ -153,12 +171,14 @@ public class PartySyncService {
                 }
             }
             if (!result.hasNext()) {
+                complete = true;
                 break;
             }
         }
-        log.info("Sync {} / {}: {} recebidos, {} criados, {} atualizados, {} ignorados, {} falhas",
-                provider.id(), city.name(), fetched, created, updated, skipped, failed);
-        return new SyncRunService.Counters(fetched, created, updated, skipped, failed);
+        log.info("Sync {} / {}: {} recebidos, {} criados, {} atualizados, {} ignorados, {} falhas{}",
+                provider.id(), city.name(), fetched, created, updated, skipped, failed,
+                complete ? "" : " (busca cortada pelo limite de páginas)");
+        return new CityResult(new SyncRunService.Counters(fetched, created, updated, skipped, failed), complete);
     }
 
     private List<AppProperties.City> selectCities(@Nullable List<String> names) {
@@ -178,5 +198,9 @@ public class PartySyncService {
 
     private static String cityNames(List<AppProperties.City> cities) {
         return TextUtils.truncate(cities.stream().map(AppProperties.City::name).collect(Collectors.joining(", ")), 1000);
+    }
+
+    /** {@code complete}: todas as páginas da cidade foram lidas (a busca não foi cortada). */
+    private record CityResult(SyncRunService.Counters counters, boolean complete) {
     }
 }

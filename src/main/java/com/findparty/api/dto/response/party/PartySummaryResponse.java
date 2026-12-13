@@ -7,6 +7,7 @@ import java.util.UUID;
 
 import com.findparty.api.model.party.PartyOrigin;
 import com.findparty.api.model.party.PartyStatus;
+import com.findparty.api.model.party.PriceType;
 import org.jspecify.annotations.Nullable;
 
 /** Card de festa em listas e buscas. {@code distanceKm} só vem quando a busca tem coordenada. */
@@ -19,6 +20,7 @@ public record PartySummaryResponse(UUID id,
                                    double latitude,
                                    double longitude,
                                    @Nullable String coverImageUrl,
+                                   PriceType pricing,
                                    @Nullable BigDecimal priceMin,
                                    @Nullable BigDecimal priceMax,
                                    String currency,

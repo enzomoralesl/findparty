@@ -42,6 +42,10 @@ public class LocalStorageService implements StorageService {
         this.props = props;
         this.clock = clock;
         this.root = Path.of(props.storage().localDir()).toAbsolutePath().normalize();
+        if (props.storage().signingSecret().isBlank()) {
+            throw new IllegalStateException(
+                    "app.storage.signing-secret é obrigatório com app.storage.type=local (APP_STORAGE_SIGNING_SECRET)");
+        }
         this.secret = props.storage().signingSecret().getBytes(StandardCharsets.UTF_8);
     }
 

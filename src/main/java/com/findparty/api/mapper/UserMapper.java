@@ -1,6 +1,7 @@
 package com.findparty.api.mapper;
 
 import com.findparty.api.dto.response.user.AdminUserResponse;
+import com.findparty.api.dto.response.user.FollowStatus;
 import com.findparty.api.dto.response.user.OrganizerRequestResponse;
 import com.findparty.api.dto.response.user.PublicProfileResponse;
 import com.findparty.api.dto.response.user.UserProfileResponse;
@@ -21,8 +22,9 @@ public class UserMapper {
     }
 
     public UserProfileResponse toProfile(User u) {
-        return new UserProfileResponse(u.getPublicId(), u.getName(), u.getUsername(), u.getEmail(), u.getCity(),
-                media.resolveUrl(u.getPhotoKey()), u.getBio(), u.getRole(), u.getCreatedAt());
+        return new UserProfileResponse(u.getPublicId(), u.getName(), u.getUsername(), u.getEmail(),
+                u.isEmailVerified(), u.getCity(), media.resolveUrl(u.getPhotoKey()), u.getBio(), u.getBirthDate(),
+                u.getRole(), u.getAttendanceVisibility(), u.isPrivateAccount(), u.getCreatedAt());
     }
 
     public UserSummary toSummary(User u) {
@@ -31,13 +33,14 @@ public class UserMapper {
 
     public UserSummary toSummary(User u, @Nullable Boolean followedByMe) {
         return new UserSummary(u.getPublicId(), u.getUsername(), u.getName(), media.resolveUrl(u.getPhotoKey()),
-                followedByMe);
+                u.isPrivateAccount(), followedByMe);
     }
 
     public PublicProfileResponse toPublicProfile(User u, PublicProfileResponse.Counters counters,
-                                                 @Nullable Boolean followedByMe) {
+                                                 @Nullable FollowStatus followStatus) {
         return PublicProfileResponse.withRole(u.getPublicId(), u.getName(), u.getUsername(), u.getCity(),
-                media.resolveUrl(u.getPhotoKey()), u.getBio(), u.getRole(), u.getCreatedAt(), counters, followedByMe);
+                media.resolveUrl(u.getPhotoKey()), u.getBio(), u.getRole(), u.isPrivateAccount(), u.getCreatedAt(),
+                counters, followStatus);
     }
 
     public AdminUserResponse toAdmin(User u) {

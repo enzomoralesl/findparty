@@ -10,8 +10,11 @@ import com.findparty.api.dto.request.media.PresignUploadRequest.UploadPurpose;
 import com.findparty.api.dto.response.media.PresignUploadResponse;
 import com.findparty.api.exception.BadRequestException;
 import com.findparty.api.model.user.User;
+import com.findparty.api.security.AuthenticatedUser;
+import com.findparty.api.service.user.CurrentUserService;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Regras de upload: tipos e tamanhos permitidos, chaves por usuário
@@ -26,12 +29,16 @@ public class MediaService {
             "image/webp", "webp");
 
     private final StorageService storage;
+    private final CurrentUserService currentUser;
 
-    public MediaService(StorageService storage) {
+    public MediaService(StorageService storage, CurrentUserService currentUser) {
         this.storage = storage;
+        this.currentUser = currentUser;
     }
 
-    public PresignUploadResponse presign(User user, PresignUploadRequest req) {
+    @Transactional(readOnly = true)
+    public PresignUploadResponse presign(AuthenticatedUser principal, PresignUploadRequest req) {
+        User user = currentUser.require(principal);
         String ext = ALLOWED_TYPES.get(req.contentType().toLowerCase());
         if (ext == null) {
             throw new BadRequestException("unsupported-media-type", "Tipos aceitos: " + ALLOWED_TYPES.keySet());
@@ -69,5 +76,4 @@ public class MediaService {
     private static String prefixFor(UploadPurpose purpose, User user) {
         return "public/" + purpose.prefix() + "/" + user.getPublicId() + "/";
     }
-
 }

@@ -10,9 +10,13 @@ import com.findparty.api.model.interaction.AttendanceStatus;
 import com.findparty.api.model.party.AgeRating;
 import com.findparty.api.model.party.PartyOrigin;
 import com.findparty.api.model.party.PartyStatus;
+import com.findparty.api.model.party.PriceType;
 import org.jspecify.annotations.Nullable;
 
-/** Detalhe da festa. {@code viewer} só vem quando há usuário autenticado. */
+/**
+ * Detalhe da festa. {@code viewer} só vem quando há usuário autenticado. {@code statusReason} é o motivo do
+ * cancelamento, do adiamento ou da remoção. {@code stale}: festa importada que o provedor deixou de listar.
+ */
 public record PartyResponse(UUID id,
                             String title,
                             @Nullable String description,
@@ -20,6 +24,7 @@ public record PartyResponse(UUID id,
                             Instant endsAt,
                             String timezone,
                             Venue venue,
+                            PriceType pricing,
                             @Nullable BigDecimal priceMin,
                             @Nullable BigDecimal priceMax,
                             String currency,
@@ -28,18 +33,23 @@ public record PartyResponse(UUID id,
                             @Nullable String ticketUrl,
                             List<String> imageUrls,
                             List<GenreResponse> genres,
+                            List<String> lineup,
                             @Nullable UserSummary organizer,
                             PartyStatus status,
-                            @Nullable String cancelReason,
+                            @Nullable String statusReason,
                             PartyOrigin origin,
                             @Nullable String provider,
                             @Nullable String externalUrl,
+                            boolean stale,
+                            @Nullable UUID seriesId,
                             Stats stats,
                             @Nullable ViewerState viewer,
                             Instant createdAt,
                             Instant updatedAt) {
 
-    public record Venue(String name, @Nullable String address, String city, double latitude, double longitude) {
+    /** {@code id} só vem quando a festa acontece em um local cadastrado. */
+    public record Venue(@Nullable UUID id, String name, @Nullable String address, String city,
+                        double latitude, double longitude) {
     }
 
     public record Stats(int likeCount, int favoriteCount, int goingCount,

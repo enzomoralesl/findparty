@@ -7,6 +7,7 @@ import jakarta.validation.Valid;
 
 import com.findparty.api.config.WebConfig;
 import com.findparty.api.dto.request.admin.SyncTriggerRequest;
+import com.findparty.api.dto.request.common.PageQuery;
 import com.findparty.api.dto.response.common.PageResponse;
 import com.findparty.api.dto.response.sync.SyncRunDetailResponse;
 import com.findparty.api.dto.response.sync.SyncRunResponse;
@@ -15,16 +16,14 @@ import com.findparty.api.security.AuthenticatedUser;
 import com.findparty.api.security.CurrentUser;
 import com.findparty.api.service.sync.PartySyncService;
 import com.findparty.api.service.sync.SyncRunService;
-import com.findparty.api.service.user.CurrentUserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.jspecify.annotations.Nullable;
 import org.springdoc.core.annotations.ParameterObject;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -40,19 +39,17 @@ public class AdminSyncController {
 
     private final PartySyncService syncService;
     private final SyncRunService runService;
-    private final CurrentUserService currentUser;
 
-    public AdminSyncController(PartySyncService syncService, SyncRunService runService, CurrentUserService currentUser) {
+    public AdminSyncController(PartySyncService syncService, SyncRunService runService) {
         this.syncService = syncService;
         this.runService = runService;
-        this.currentUser = currentUser;
     }
 
     @PostMapping
     @Operation(summary = "Dispara a sincronização manualmente (assíncrona; 202 + Location)")
     public ResponseEntity<List<SyncRunResponse>> trigger(@CurrentUser AuthenticatedUser me,
                                                          @Valid @RequestBody(required = false) @Nullable SyncTriggerRequest request) {
-        List<SyncRunResponse> runs = syncService.trigger(currentUser.require(me),
+        List<SyncRunResponse> runs = syncService.trigger(me,
                 request == null ? new SyncTriggerRequest(null, null) : request);
         var response = ResponseEntity.accepted();
         if (runs.size() == 1) {
@@ -65,8 +62,8 @@ public class AdminSyncController {
     @Operation(summary = "Histórico de execuções")
     public PageResponse<SyncRunResponse> list(@RequestParam(required = false) @Nullable String provider,
                                               @RequestParam(required = false) @Nullable SyncRunStatus status,
-                                              @ParameterObject @PageableDefault(size = 20) Pageable pageable) {
-        return runService.list(provider, status, pageable);
+                                              @ParameterObject @Valid @ModelAttribute PageQuery page) {
+        return runService.list(provider, status, page.toPageable());
     }
 
     @GetMapping("/{runId}")

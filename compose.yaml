@@ -1,3 +1,5 @@
+# Ambiente de desenvolvimento: só o banco. As imagens enviadas ficam em ./uploads (storage local).
+# Para testar o modo S3, aponte app.storage.* para qualquer serviço compatível com S3.
 services:
   postgres:
     image: postgis/postgis:17-3.5
@@ -13,32 +15,5 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
 
-  minio:
-    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
-    command: server /data --console-address ":9001"
-    environment:
-      MINIO_ROOT_USER: findparty
-      MINIO_ROOT_PASSWORD: findparty-secret
-    ports:
-      - "9000:9000"
-      - "9001:9001"
-    labels:
-      org.springframework.boot.ignore: true
-    volumes:
-      - miniodata:/data
-
-  minio-init:
-    image: minio/mc:RELEASE.2025-04-16T18-13-26Z
-    depends_on: [minio]
-    labels:
-      org.springframework.boot.ignore: true
-    entrypoint: >
-      /bin/sh -c "
-      until mc alias set local http://minio:9000 findparty findparty-secret; do sleep 1; done;
-      mc mb --ignore-existing local/findparty;
-      mc anonymous set download local/findparty/public;
-      "
-
 volumes:
   pgdata:
-  miniodata:

@@ -1,6 +1,7 @@
 package com.findparty.api.service.feed;
 
 import java.time.Clock;
+import java.time.Instant;
 
 import com.findparty.api.model.feed.Activity;
 import com.findparty.api.model.feed.ActivityType;
@@ -19,7 +20,8 @@ import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
  * Transforma eventos de domínio em entradas do feed. Roda depois do commit, de forma assíncrona (virtual
- * threads): falhas aqui nunca derrubam a ação do usuário.
+ * threads): falhas aqui nunca derrubam a ação do usuário. Desfazer a ação apaga a entrada; conteúdo que
+ * volta ao ar depois de ocultado por denúncias recupera a entrada com a data original.
  */
 @Component
 public class ActivityRecorder {
@@ -44,31 +46,40 @@ public class ActivityRecorder {
     public void on(DomainEvent event) {
         try {
             switch (event) {
-                case DomainEvent.PartyPublished e -> add(e, ActivityType.PARTY_CREATED, null);
-                case DomainEvent.PartyLiked e -> add(e, ActivityType.PARTY_LIKED, null);
+                case DomainEvent.PartyPublished e -> add(e, ActivityType.PARTY_CREATED, null, clock.instant());
+                case DomainEvent.PartyLiked e -> add(e, ActivityType.PARTY_LIKED, null, clock.instant());
                 case DomainEvent.PartyUnliked e ->
                         activities.deleteByActorPartyAndType(e.actorId(), e.partyId(), ActivityType.PARTY_LIKED);
-                case DomainEvent.PartyRated e -> add(e, ActivityType.PARTY_RATED, e.ratingId());
+                case DomainEvent.PartyRated e -> add(e, ActivityType.PARTY_RATED, e.ratingId(), clock.instant());
                 case DomainEvent.PartyRatingRemoved e ->
                         activities.deleteByTypeAndRef(ActivityType.PARTY_RATED, e.ratingId());
-                case DomainEvent.CommentCreated e -> add(e, ActivityType.PARTY_COMMENTED, e.commentId());
+                case DomainEvent.CommentCreated e ->
+                        add(e, ActivityType.PARTY_COMMENTED, e.commentId(), clock.instant());
                 case DomainEvent.CommentRemoved e ->
                         activities.deleteByTypeAndRef(ActivityType.PARTY_COMMENTED, e.commentId());
-                case DomainEvent.PostCreated e -> add(e, ActivityType.POST_CREATED, e.postId());
+                case DomainEvent.CommentRestored e ->
+                        add(e, ActivityType.PARTY_COMMENTED, e.commentId(), e.originalAt());
+                case DomainEvent.PostCreated e -> add(e, ActivityType.POST_CREATED, e.postId(), clock.instant());
                 case DomainEvent.PostRemoved e -> activities.deleteByTypeAndRef(ActivityType.POST_CREATED, e.postId());
-                case DomainEvent.AttendingMarked e -> add(e, ActivityType.ATTENDING, null);
+                case DomainEvent.PostRestored e -> add(e, ActivityType.POST_CREATED, e.postId(), e.originalAt());
+                case DomainEvent.AttendingMarked e -> add(e, ActivityType.ATTENDING, null, clock.instant());
                 case DomainEvent.AttendingRemoved e ->
                         activities.deleteByActorPartyAndType(e.actorId(), e.partyId(), ActivityType.ATTENDING);
-                case DomainEvent.PartyScheduleChanged e ->
-                        log.info("Festa {} teve data/local alterados (notificações: fase futura)", e.partyId());
+                default -> {
+                    // os demais eventos só geram notificações
+                }
             }
         } catch (RuntimeException ex) {
             log.warn("Falha ao registrar atividade {}: {}", event, ex.getMessage());
         }
     }
 
-    private void add(DomainEvent e, ActivityType type, @Nullable Long refId) {
+    /** Ações do sistema (importação) não têm um usuário autor e por isso não entram no feed. */
+    private void add(DomainEvent.PartyEvent e, ActivityType type, @Nullable Long refId, Instant at) {
+        if (e.actorId() == DomainEvent.SYSTEM) {
+            return;
+        }
         activities.save(new Activity(users.getReferenceById(e.actorId()), type,
-                parties.getReferenceById(e.partyId()), refId, clock.instant()));
+                parties.getReferenceById(e.partyId()), refId, at));
     }
 }

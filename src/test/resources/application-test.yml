@@ -4,9 +4,15 @@ spring:
       enabled: false
 
 app:
+  jwt:
+    secret: test-only-secret-0123456789-0123456789-abcdef
   rate-limit:
     enabled: false
   storage:
     local-dir: ./target/test-uploads
+    signing-secret: test-only-storage-secret
   sync:
     enabled: false
+  attendance:
+    # os testes de integração criam a conta e marcam "fui" em seguida
+    min-account-age: 0s

@@ -22,8 +22,19 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
     boolean existsByReporterIdAndTargetTypeAndTargetPublicId(Long reporterId, ReportTargetType targetType,
                                                              UUID targetPublicId);
 
-    long countByTargetTypeAndTargetPublicIdAndStatus(ReportTargetType targetType, UUID targetPublicId,
-                                                     ReportStatus status);
+    /**
+     * Denúncias abertas que contam para a ocultação automática: só as de contas ativas criadas até
+     * {@code reporterCreatedUntil}. Contas recém-criadas não derrubam conteúdo em grupo.
+     */
+    @Query("""
+            select count(r) from Report r
+            where r.targetType = :targetType and r.targetPublicId = :targetId and r.status = OPEN
+              and r.reporter.deletedAt is null and r.reporter.enabled = true
+              and r.reporter.createdAt <= :reporterCreatedUntil
+            """)
+    long countQualifiedOpen(@Param("targetType") ReportTargetType targetType,
+                            @Param("targetId") UUID targetId,
+                            @Param("reporterCreatedUntil") Instant reporterCreatedUntil);
 
     @EntityGraph(attributePaths = "reporter")
     @Query("""
@@ -38,7 +49,7 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
     /** Denúncias abertas por alvo, para mostrar ao moderador quantas pessoas denunciaram o mesmo conteúdo. */
     @Query("""
             select r.targetPublicId, count(r) from Report r
-            where r.status = com.findparty.api.model.report.ReportStatus.OPEN and r.targetPublicId in :targetIds
+            where r.status = OPEN and r.targetPublicId in :targetIds
             group by r.targetPublicId
             """)
     List<Object[]> countOpenByTargets(@Param("targetIds") Collection<UUID> targetIds);
@@ -48,8 +59,7 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
     @Query("""
             update Report r set r.status = :status, r.resolvedBy = :admin, r.resolvedAt = :now,
                                 r.resolutionNote = :note, r.version = r.version + 1
-            where r.targetType = :targetType and r.targetPublicId = :targetId
-              and r.status = com.findparty.api.model.report.ReportStatus.OPEN
+            where r.targetType = :targetType and r.targetPublicId = :targetId and r.status = OPEN
             """)
     int closeAllForTarget(@Param("targetType") ReportTargetType targetType,
                           @Param("targetId") UUID targetId,

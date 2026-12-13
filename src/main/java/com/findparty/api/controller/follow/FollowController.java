@@ -1,66 +1,83 @@
 package com.findparty.api.controller.follow;
 
+import jakarta.validation.Valid;
+
+import com.findparty.api.dto.request.common.PageQuery;
 import com.findparty.api.dto.response.common.PageResponse;
+import com.findparty.api.dto.response.user.FollowResponse;
 import com.findparty.api.dto.response.user.UserSummary;
 import com.findparty.api.security.AuthenticatedUser;
 import com.findparty.api.security.CurrentUser;
+import com.findparty.api.service.block.BlockService;
 import com.findparty.api.service.follow.FollowService;
-import com.findparty.api.service.user.CurrentUserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.jspecify.annotations.Nullable;
 import org.springdoc.core.annotations.ParameterObject;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+/** Relações entre usuários: seguir e bloquear. PUT/DELETE idempotentes. */
 @RestController
 @RequestMapping("/users/{username}")
-@Tag(name = "Seguir")
+@Tag(name = "Seguir e bloquear")
 public class FollowController {
 
     private final FollowService followService;
-    private final CurrentUserService currentUser;
+    private final BlockService blockService;
 
-    public FollowController(FollowService followService, CurrentUserService currentUser) {
+    public FollowController(FollowService followService, BlockService blockService) {
         this.followService = followService;
-        this.currentUser = currentUser;
+        this.blockService = blockService;
     }
 
     @PutMapping("/follow")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operation(summary = "Seguir (idempotente)")
-    public void follow(@PathVariable String username, @CurrentUser AuthenticatedUser me) {
-        followService.follow(currentUser.require(me), username);
+    @Operation(summary = "Seguir: FOLLOWING em conta aberta; REQUESTED em conta privada, até o dono aceitar")
+    public FollowResponse follow(@PathVariable String username, @CurrentUser AuthenticatedUser me) {
+        return followService.follow(me, username);
     }
 
     @DeleteMapping("/follow")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operation(summary = "Deixar de seguir (idempotente)")
+    @Operation(summary = "Deixar de seguir (também cancela um pedido pendente)")
     public void unfollow(@PathVariable String username, @CurrentUser AuthenticatedUser me) {
-        followService.unfollow(currentUser.require(me), username);
+        followService.unfollow(me, username);
     }
 
     @GetMapping("/followers")
-    @Operation(summary = "Seguidores")
+    @Operation(summary = "Seguidores (conta privada: só para seguidores aprovados)")
     public PageResponse<UserSummary> followers(@PathVariable String username,
                                                @CurrentUser @Nullable AuthenticatedUser me,
-                                               @ParameterObject @PageableDefault(size = 20) Pageable pageable) {
-        return followService.followers(username, currentUser.optional(me).orElse(null), pageable);
+                                               @ParameterObject @Valid @ModelAttribute PageQuery page) {
+        return followService.followers(username, me, page.toPageable());
     }
 
     @GetMapping("/following")
-    @Operation(summary = "Quem o usuário segue")
+    @Operation(summary = "Quem o usuário segue (conta privada: só para seguidores aprovados)")
     public PageResponse<UserSummary> following(@PathVariable String username,
                                                @CurrentUser @Nullable AuthenticatedUser me,
-                                               @ParameterObject @PageableDefault(size = 20) Pageable pageable) {
-        return followService.following(username, currentUser.optional(me).orElse(null), pageable);
+                                               @ParameterObject @Valid @ModelAttribute PageQuery page) {
+        return followService.following(username, me, page.toPageable());
+    }
+
+    @PutMapping("/block")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Bloquear (os dois deixam de se seguir)")
+    public void block(@PathVariable String username, @CurrentUser AuthenticatedUser me) {
+        blockService.block(me, username);
+    }
+
+    @DeleteMapping("/block")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Desbloquear")
+    public void unblock(@PathVariable String username, @CurrentUser AuthenticatedUser me) {
+        blockService.unblock(me, username);
     }
 }

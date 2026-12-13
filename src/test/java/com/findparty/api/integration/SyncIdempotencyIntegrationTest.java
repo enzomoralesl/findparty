@@ -57,9 +57,9 @@ class SyncIdempotencyIntegrationTest extends AbstractIntegrationTest {
 
         private static ExternalEvent event(String id, String title, Instant start) {
             return new ExternalEvent(PROVIDER, id, title, null, start, start.plus(6, ChronoUnit.HOURS),
-                    "America/Sao_Paulo", "Arena", null, "São Paulo", -23.55, -46.63,
-                    new BigDecimal("50"), new BigDecimal("120"), "BRL", List.of("techno"), true,
-                    "https://example.com/" + id, List.of(), false);
+                    "America/Sao_Paulo", "venue-1", "Arena", null, "São Paulo", -23.55, -46.63,
+                    new BigDecimal("50"), new BigDecimal("120"), "BRL", List.of("techno"), List.of("DJ Ana"), true,
+                    "https://example.com/" + id, List.of(), ExternalEvent.Status.ACTIVE);
         }
     }
 

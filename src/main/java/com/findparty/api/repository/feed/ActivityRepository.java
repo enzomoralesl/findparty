@@ -14,16 +14,19 @@ import org.springframework.data.repository.query.Param;
 public interface ActivityRepository extends JpaRepository<Activity, Long> {
 
     /**
-     * Feed fan-out-on-read com paginação keyset por (createdAt, id). Ignora festas em rascunho e atores
-     * removidos.
+     * Feed fan-out-on-read com paginação keyset por (createdAt, id). Ignora festas em rascunho ou retiradas
+     * do ar pela moderação e atores excluídos ou banidos. O "vou" (ATTENDING) de quem escolheu não aparecer
+     * em lista de presença ({@code attendanceVisibility = NOBODY}) também fica de fora; o filtro é na leitura,
+     * então mudar a preferência vale para as atividades antigas.
      */
     @Query("""
             select a from Activity a
             join fetch a.actor u
             join fetch a.party p
             where u.id in (select f.followee.id from Follow f where f.follower.id = :viewerId)
-              and u.deletedAt is null
-              and p.status <> com.findparty.api.model.party.PartyStatus.RASCUNHO
+              and u.deletedAt is null and u.enabled = true
+              and p.status not in (RASCUNHO, REMOVIDA)
+              and not (a.type = ATTENDING and u.attendanceVisibility = NOBODY)
               and (a.createdAt < :cursorAt or (a.createdAt = :cursorAt and a.id < :cursorId))
             order by a.createdAt desc, a.id desc
             """)

@@ -7,7 +7,10 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import org.jspecify.annotations.Nullable;
 
-/** Subconjunto da resposta da Discovery API v2 (GET /discovery/v2/events.json) que usamos. */
+/**
+ * Subconjunto da resposta da Discovery API v2 (GET /discovery/v2/events.json) que usamos. Só o objeto
+ * {@code page} usa tipos primitivos, porque a API sempre o envia completo; os demais campos são opcionais.
+ */
 public final class TicketmasterDtos {
 
     private TicketmasterDtos() {
@@ -53,6 +56,7 @@ public final class TicketmasterDtos {
     public record DateTimeInfo(@Nullable String localDate, @Nullable String localTime, @Nullable String dateTime) {
     }
 
+    /** {@code code}: onsale, offsale, cancelled, postponed ou rescheduled. */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Status(@Nullable String code) {
     }
@@ -74,13 +78,14 @@ public final class TicketmasterDtos {
     public record AgeRestrictions(@Nullable Boolean legalAgeEnforced) {
     }
 
+    /** {@code attractions}: artistas e atrações do evento (o line-up). */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record EventEmbedded(@Nullable List<Venue> venues) {
+    public record EventEmbedded(@Nullable List<Venue> venues, @Nullable List<Named> attractions) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Venue(@Nullable String name, @Nullable AddressLine address, @Nullable Named city,
-                        @Nullable Location location) {
+    public record Venue(@Nullable String id, @Nullable String name, @Nullable AddressLine address,
+                        @Nullable Named city, @Nullable Location location) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

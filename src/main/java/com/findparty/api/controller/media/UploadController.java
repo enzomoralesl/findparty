@@ -7,7 +7,6 @@ import com.findparty.api.dto.response.media.PresignUploadResponse;
 import com.findparty.api.security.AuthenticatedUser;
 import com.findparty.api.security.CurrentUser;
 import com.findparty.api.service.media.MediaService;
-import com.findparty.api.service.user.CurrentUserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
@@ -23,17 +22,15 @@ import org.springframework.web.bind.annotation.RestController;
 public class UploadController {
 
     private final MediaService mediaService;
-    private final CurrentUserService currentUser;
 
-    public UploadController(MediaService mediaService, CurrentUserService currentUser) {
+    public UploadController(MediaService mediaService) {
         this.mediaService = mediaService;
-        this.currentUser = currentUser;
     }
 
     @PostMapping("/presign")
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Gera URL assinada para upload direto de imagem (jpeg/png/webp)")
     public PresignUploadResponse presign(@CurrentUser AuthenticatedUser me, @Valid @RequestBody PresignUploadRequest request) {
-        return mediaService.presign(currentUser.require(me), request);
+        return mediaService.presign(me, request);
     }
 }

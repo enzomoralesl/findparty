@@ -28,15 +28,16 @@ public interface FavoriteRepository extends JpaRepository<Favorite, Long> {
 
     long countByUserId(Long userId);
 
-    @Query(value = "select f.party from Favorite f where f.user.id = :userId and f.party.endsAt >= :now order by f.party.startsAt asc",
-            countQuery = "select count(f) from Favorite f where f.user.id = :userId and f.party.endsAt >= :now")
+    /** As três listagens abaixo deixam de fora as festas retiradas do ar pela moderação. */
+    @Query(value = "select f.party from Favorite f where f.user.id = :userId and f.party.endsAt >= :now and f.party.status <> REMOVIDA order by f.party.startsAt asc",
+            countQuery = "select count(f) from Favorite f where f.user.id = :userId and f.party.endsAt >= :now and f.party.status <> REMOVIDA")
     Page<Party> findUpcoming(@Param("userId") Long userId, @Param("now") Instant now, Pageable pageable);
 
-    @Query(value = "select f.party from Favorite f where f.user.id = :userId and f.party.endsAt < :now order by f.party.startsAt desc",
-            countQuery = "select count(f) from Favorite f where f.user.id = :userId and f.party.endsAt < :now")
+    @Query(value = "select f.party from Favorite f where f.user.id = :userId and f.party.endsAt < :now and f.party.status <> REMOVIDA order by f.party.startsAt desc",
+            countQuery = "select count(f) from Favorite f where f.user.id = :userId and f.party.endsAt < :now and f.party.status <> REMOVIDA")
     Page<Party> findPast(@Param("userId") Long userId, @Param("now") Instant now, Pageable pageable);
 
-    @Query(value = "select f.party from Favorite f where f.user.id = :userId order by f.createdAt desc",
-            countQuery = "select count(f) from Favorite f where f.user.id = :userId")
+    @Query(value = "select f.party from Favorite f where f.user.id = :userId and f.party.status <> REMOVIDA order by f.createdAt desc",
+            countQuery = "select count(f) from Favorite f where f.user.id = :userId and f.party.status <> REMOVIDA")
     Page<Party> findAllForUser(@Param("userId") Long userId, Pageable pageable);
 }

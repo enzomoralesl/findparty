@@ -10,10 +10,14 @@ public final class TextUtils {
     private TextUtils() {
     }
 
-    /** "São Paulo " → "sao paulo": sem acentos, minúsculo, espaços colapsados. Usado em buscas por cidade. */
-    public static String normalizeCity(String city) {
-        String noAccents = Normalizer.normalize(city, Normalizer.Form.NFD).replaceAll("\\p{M}", "");
+    /** "São  Paulo " → "sao paulo": sem acentos, minúsculo, espaços colapsados. Base das buscas por texto. */
+    public static String normalize(String text) {
+        String noAccents = Normalizer.normalize(text, Normalizer.Form.NFD).replaceAll("\\p{M}", "");
         return noAccents.toLowerCase(Locale.ROOT).trim().replaceAll("\\s+", " ");
+    }
+
+    public static String normalizeCity(String city) {
+        return normalize(city);
     }
 
     /** Trim; string vazia vira null. */
@@ -27,5 +31,10 @@ public final class TextUtils {
 
     public static String truncate(String s, int max) {
         return s.length() <= max ? s : s.substring(0, max);
+    }
+
+    /** Escapa os curingas do LIKE (a barra invertida é o caractere de escape padrão do PostgreSQL). */
+    public static String escapeLike(String s) {
+        return s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 }

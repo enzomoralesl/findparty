@@ -79,6 +79,15 @@ public class Comment extends BaseEntity {
         return hiddenByReports;
     }
 
+    /** Remoção decidida pela moderação: definitiva, mesmo que o comentário só estivesse oculto por denúncias. */
+    public void confirmRemoval(Instant now) {
+        if (deletedAt == null) {
+            this.deletedAt = now;
+        }
+        this.deletedByModerator = true;
+        this.hiddenByReports = false;
+    }
+
     public static Comment onParty(User author, Party party, @Nullable Comment parent, String text) {
         Comment c = new Comment();
         c.author = author;

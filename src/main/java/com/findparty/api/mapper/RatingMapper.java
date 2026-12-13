@@ -14,7 +14,15 @@ public class RatingMapper {
     }
 
     public RatingResponse toResponse(Rating r) {
-        return new RatingResponse(r.getId(), userMapper.toSummary(r.getUser()), r.getParty().getPublicId(),
-                r.getParty().getTitle(), r.getScore(), r.getText(), r.getCreatedAt(), r.getUpdatedAt());
+        return toResponse(r, false);
+    }
+
+    /** {@code hiddenByBlock}: quem está vendo bloqueou o autor (ver ContentVisibilityPolicy). */
+    public RatingResponse toResponse(Rating r, boolean hiddenByBlock) {
+        RatingResponse.OrganizerReply reply = r.getReplyText() == null || r.getRepliedAt() == null ? null
+                : new RatingResponse.OrganizerReply(r.getReplyText(), r.getRepliedAt(), r.isReplyOutdated());
+        return new RatingResponse(r.getPublicId(), userMapper.toSummary(r.getUser()), r.getParty().getPublicId(),
+                r.getParty().getTitle(), r.getScore(), r.getText(), reply, hiddenByBlock, r.getCreatedAt(),
+                r.getUpdatedAt());
     }
 }
