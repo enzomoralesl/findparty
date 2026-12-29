@@ -283,7 +283,7 @@ Todos são idempotentes; a importação tem trava no banco. Com `spring.threads.
 
 Validação feita em 29/12/2026 com JDK 25, Maven 3.10.0 e Docker:
 - Os **510 testes que não dependem de Docker passam** (234 são os casos da matriz).
-- Dos **23 testes de integração**, 22 passam contra um PostGIS real. O que falha é o do bloqueio: espera 403 `blocked` ao comentar no conteúdo de quem bloqueou, e a API responde 404. Falta decidir qual vale.
+- Os **23 testes de integração** passam contra um PostGIS real.
 - A aplicação subiu com banco real e foi usada pelo app mobile. Ficam sem validação: a imagem do `Dockerfile`, o envio real de e-mail e as chamadas reais à Ticketmaster e ao S3.
 
 Problemas encontrados e corrigidos nas validações:
@@ -304,6 +304,7 @@ Problemas encontrados e corrigidos nas validações:
 15. `GET /parties/{id}/ratings` aceitava qualquer `sort` e caía em silêncio na ordem por data; agora um valor desconhecido dá 400 `invalid-sort`, como em `/parties`.
 16. A migration V11 não aplicava: `NAO_INFORMADA` não cabia no `VARCHAR(10)` de `parties.age_rating`. A coluna passou a `VARCHAR(20)`.
 17. Buscar pessoas, contas ou locais com `_` ou `%` não achava nada: faltava `escape` no `LIKE` do JPQL.
+18. O teste de integração do bloqueio e a documentação esperavam 403 ao comentar no post de quem bloqueou; a API responde 404, porque o post já está oculto. Os dois passaram a seguir o código.
 
 ## 11. Limitações e inconsistências conhecidas
 

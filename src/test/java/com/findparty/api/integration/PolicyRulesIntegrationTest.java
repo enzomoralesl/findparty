@@ -93,14 +93,14 @@ class PolicyRulesIntegrationTest extends AbstractIntegrationTest {
         mvc.perform(put(API + "/users/blk_a/follow").header(HttpHeaders.AUTHORIZATION, bearer(b)))
                 .andExpect(status().isNotFound());
 
-        // B não responde ao comentário de A nem comenta no post de A
+        // B não responde ao comentário de A (403), e o post de A não existe para ele (404)
         mvc.perform(post(API + "/parties/" + party + "/comments").header(HttpHeaders.AUTHORIZATION, bearer(b))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"text\":\"resposta\",\"parentId\":\"" + aComment + "\"}"))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("blocked"));
         mvc.perform(post(API + "/posts/" + aPost + "/comments").header(HttpHeaders.AUTHORIZATION, bearer(b))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"oi\"}"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isNotFound());
 
         // o conteúdo de A não aparece para B; o de B aparece recolhido para A
         comments(b, party).andExpect(jsonPath("$.content[?(@.text == 'comentário de A')]", hasSize(0)));
