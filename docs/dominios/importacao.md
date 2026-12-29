@@ -88,7 +88,7 @@ instâncias e reinícios. Cada tentativa conta, inclusive os retries.
 ## Testes
 
 `PartyUpsertServiceTest`, `TicketmasterMapperTest`, `TicketmasterEventProviderTest` (retry com o `CoreConfig`
-real); integração: `SyncIdempotencyIntegrationTest` (não rodado). Cobertura da Ticketmaster no Brasil ainda
+real); integração: `SyncIdempotencyIntegrationTest` (rodado em 29/12/2026, passa). Cobertura da Ticketmaster no Brasil ainda
 não medida.
 
 ## Pontos de atenção

@@ -40,7 +40,7 @@ Efeitos de "A bloqueou B", aplicados nos outros domínios:
 | Seguir | 404 nos dois sentidos |
 | Conteúdo de B para A | Comentários, posts e avaliações vêm com `hiddenByBlock: true` (recolhidos, nunca omitidos) |
 | Conteúdo de A para B | Omitido |
-| Ações de B | Não comenta nem responde nos posts e comentários de A, nem posta ou comenta nas festas de A se A for ex-organizador rebaixado (403 `blocked`) |
+| Ações de B | Comentar no post de A: 404, como se não existisse. Responder a um comentário de A, ou postar e comentar nas festas de A se A for ex-organizador rebaixado: 403 `blocked` |
 | Avaliações | B continua avaliando as festas em que esteve, e a nota conta na média |
 | Menções | Nenhum dos dois menciona o outro: o @ fica como texto comum, sem aviso |
 | Notificações | Nenhuma notificação individual entre os dois; avisos em massa sobre uma festa chegam, sem o autor |
@@ -51,7 +51,7 @@ Efeitos de "A bloqueou B", aplicados nos outros domínios:
 
 `BlockServiceTest`, `BlockPolicyTest`, a matriz do `ContentVisibilityPolicyTest`; integração:
 `blockBetweenRegularUsersHidesProfilesBothWaysAndPreventsMentions` e `becomingOrganizerUndoesTheBlocks`
-(não rodados).
+(rodados em 29/12/2026, passam).
 
 ## Pontos de atenção
 

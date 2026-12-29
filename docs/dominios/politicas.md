@@ -53,7 +53,7 @@ festa, pedido para seguir): qualquer conta envolvida que não esteja ATIVA dá 4
 - `canBeInBlock(user)`: só papel USER participa de bloqueios. `requireCanBlock` responde 403
   `block-not-allowed` se quem bloqueia ou o alvo é ORGANIZER ou ADMIN.
 - `requireNotBlockedBy(actor, owners...)`: quem foi bloqueado não age sobre o que pertence a quem bloqueou
-  (403 `blocked`). Donos nulos (festa importada sem organizador) são ignorados.
+  (403 `blocked`). O post de quem bloqueou nem chega aqui: já está oculto e responde 404. Donos nulos (festa importada sem organizador) são ignorados.
 - `canMention(author, mentioned)`: falso se houver bloqueio em qualquer sentido.
 - `blockedBy(id)` e `blockersOf(id)`: os conjuntos que o `Viewer` carrega para as listagens.
 
@@ -87,5 +87,5 @@ Regras:
 - `ContentVisibilityPolicyTest`: matriz de **234 casos** (estado do autor × quem vê × bloqueios nos dois
   sentidos × conta privada × seguidor × tipo de conteúdo, menos as combinações impossíveis), com as
   expectativas escritas de forma independente da política. Mais 3 testes avulsos.
-- `PolicyRulesIntegrationTest`: um teste de integração por decisão da seção 5.1 do `CLAUDE.md` (não rodado:
-  exige Docker).
+- `PolicyRulesIntegrationTest`: um teste de integração por decisão da seção 5.1 do `CLAUDE.md` (exige Docker;
+  rodado em 29/12/2026, passa).

@@ -21,7 +21,7 @@ public interface VenueRepository extends JpaRepository<Venue, Long> {
     @Query("""
             select v from Venue v
             where (:city = '' or v.cityNormalized = :city)
-              and (:q = '' or lower(v.name) like concat('%', :q, '%'))
+              and (:q = '' or lower(v.name) like concat('%', :q, '%') escape '\\')
             order by v.followerCount desc, v.name asc
             """)
     Page<Venue> search(@Param("city") String city, @Param("q") String q, Pageable pageable);

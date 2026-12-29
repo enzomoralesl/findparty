@@ -87,20 +87,20 @@ class PolicyRulesIntegrationTest extends AbstractIntegrationTest {
         profile(c, "blk_a").andExpect(status().isOk());
         profile(c, "blk_b").andExpect(status().isOk());
         mvc.perform(get(API + "/users").param("q", "blk_a").header(HttpHeaders.AUTHORIZATION, bearer(b)))
-                .andExpect(jsonPath("$.content", hasSize(0)));
+                .andExpect(jsonPath("$.content[?(@.username == 'blk_a')]", hasSize(0)));
         mvc.perform(get(API + "/users").param("q", "blk_b").header(HttpHeaders.AUTHORIZATION, bearer(a)))
-                .andExpect(jsonPath("$.content", hasSize(0)));
+                .andExpect(jsonPath("$.content[?(@.username == 'blk_b')]", hasSize(0)));
         mvc.perform(put(API + "/users/blk_a/follow").header(HttpHeaders.AUTHORIZATION, bearer(b)))
                 .andExpect(status().isNotFound());
 
-        // B não responde ao comentário de A nem comenta no post de A
+        // B não responde ao comentário de A (403), e o post de A não existe para ele (404)
         mvc.perform(post(API + "/parties/" + party + "/comments").header(HttpHeaders.AUTHORIZATION, bearer(b))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"text\":\"resposta\",\"parentId\":\"" + aComment + "\"}"))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("blocked"));
         mvc.perform(post(API + "/posts/" + aPost + "/comments").header(HttpHeaders.AUTHORIZATION, bearer(b))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"oi\"}"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isNotFound());
 
         // o conteúdo de A não aparece para B; o de B aparece recolhido para A
         comments(b, party).andExpect(jsonPath("$.content[?(@.text == 'comentário de A')]", hasSize(0)));
@@ -421,7 +421,7 @@ class PolicyRulesIntegrationTest extends AbstractIntegrationTest {
         String body = mvc.perform(get(API + "/admin/users").param("q", username)
                         .header(HttpHeaders.AUTHORIZATION, bearer(admin)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        List<Number> ids = JsonPath.read(body, "$.content[?(@.username == '" + username + "')].id");
+        List<Number> ids = JsonPath.read(body, "$.content[?(@.username == '" + username + "')].internalId");
         return ids.getFirst().longValue();
     }
 

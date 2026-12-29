@@ -53,4 +53,4 @@ Tabelas `posts` e `post_images`.
 ## Testes
 
 Sem teste unitário próprio; coberto pela matriz do `ContentVisibilityPolicyTest` e pelo
-`PolicyRulesIntegrationTest` (não rodado).
+`PolicyRulesIntegrationTest` (rodado em 29/12/2026, passa).

@@ -93,7 +93,7 @@ GET, HEAD e OPTIONS não são limitados. Resposta 429 com `Retry-After`. Armazen
 
 `AuthServiceTest`, `RefreshTokenServiceTest`, `AccountServiceTest`, `UserTokenServiceTest`,
 `CurrentUserServiceTest`, `RateLimitFilterTest`, `PostgresRateLimiterTest`; integração: `AuthFlowIntegrationTest`,
-`RateLimitRepositoryIntegrationTest` (não rodados).
+`RateLimitRepositoryIntegrationTest` (rodados em 29/12/2026, passam).
 
 ## Pontos de atenção
 

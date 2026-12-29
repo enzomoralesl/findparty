@@ -281,9 +281,10 @@ Todos são idempotentes; a importação tem trava no banco. Com `spring.threads.
 | Arquitetura (ArchUnit) | `ArchitectureTest` | Não |
 | Integração (`*IntegrationTest`) | Banco real com PostGIS: migrations, SQL nativo, busca por raio, fluxo de login, festa removida e adiada, um teste por regra das políticas (bloqueio e menções, rebaixamento, banimento, exclusão, festa removida, resposta desatualizada, lembrete, classificação etária, conta privada), importação sem duplicar, rate limit | **Sim** |
 
-Validação feita em 23/11/2026 com JDK 25 e Maven 3.10.0 (pelo wrapper):
-- O projeto compila e os **510 testes que não dependem de Docker passam** (234 são os casos da matriz).
-- Os **testes de integração e a execução real (`spring-boot:run`) nunca foram rodados**, porque a máquina não tem Docker nem PostgreSQL. Ficam sem validação: as migrations Flyway (V1 a V14), todo o SQL nativo (busca geográfica e por texto, contadores, upserts, notificações em lote, lembretes, orçamento diário, recálculo das médias, limpeza da conta excluída), os testes de integração das regras de política, o mapeamento das colunas `geometry`, as imagens Docker do `Dockerfile` e do `compose.yaml`, o envio real de e-mail e as chamadas reais à Ticketmaster e ao S3.
+Validação feita em 29/12/2026 com JDK 25, Maven 3.10.0 e Docker:
+- Os **510 testes que não dependem de Docker passam** (234 são os casos da matriz).
+- Os **23 testes de integração** passam contra um PostGIS real.
+- A aplicação subiu com banco real e foi usada pelo app mobile. Ficam sem validação: a imagem do `Dockerfile`, o envio real de e-mail e as chamadas reais à Ticketmaster e ao S3.
 
 Problemas encontrados e corrigidos nas validações:
 1. A versão do Bucket4j no `pom.xml` não existia (trocada para 8.22.0).
@@ -301,10 +302,13 @@ Problemas encontrados e corrigidos nas validações:
 13. `repeat` de uma festa importada sem organizador criava cópias com o ADMIN como organizador; agora responde 409 `not-repeatable`.
 14. A lista de festas de um organizador (`GET /users/{username}/parties`) ignorava o bloqueio; agora segue a regra do perfil.
 15. `GET /parties/{id}/ratings` aceitava qualquer `sort` e caía em silêncio na ordem por data; agora um valor desconhecido dá 400 `invalid-sort`, como em `/parties`.
+16. A migration V11 não aplicava: `NAO_INFORMADA` não cabia no `VARCHAR(10)` de `parties.age_rating`. A coluna passou a `VARCHAR(20)`.
+17. Buscar pessoas, contas ou locais com `_` ou `%` não achava nada: faltava `escape` no `LIKE` do JPQL.
+18. O teste de integração do bloqueio e a documentação esperavam 403 ao comentar no post de quem bloqueou; a API responde 404, porque o post já está oculto. Os dois passaram a seguir o código.
 
 ## 11. Limitações e inconsistências conhecidas
 
-- **Nada rodou contra um banco real** (ver a seção 10). É o maior risco do projeto hoje.
+- **Desempenho e concorrência não medidos:** o SQL nativo rodou contra um banco real só com poucos dados (ver a seção 10).
 - **Notificações só no app:** não há push nem e-mail de notificação.
 - **Idade autodeclarada:** com a idade mínima de cadastro padrão a classificação etária é só informativa.
 - **Organizadores e administradores não bloqueiam:** contra assédio, o caminho é a denúncia e a moderação.

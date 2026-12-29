@@ -55,7 +55,7 @@ festa guarda `rating_sum` e `rating_count`; a média é calculada em código.
 
 ## Testes
 
-`RatingServiceTest`; integração: `replyBecomesOutdatedWhenTheRatingIsEditedAndEditingTheReplyClearsIt` (não rodado).
+`RatingServiceTest`; integração: `replyBecomesOutdatedWhenTheRatingIsEditedAndEditingTheReplyClearsIt` (rodado em 29/12/2026, passa).
 
 ## Pontos de atenção
 

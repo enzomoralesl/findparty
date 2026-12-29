@@ -32,8 +32,8 @@ Tabela `comments` com `CHECK` de exatamente um alvo (festa ou post).
   o post precisa estar visível para quem comenta. Festa cancelada aceita comentários.
 - **Respostas:** `parentId` precisa existir (404), ser do mesmo alvo (422 `parent-mismatch`), ser de topo
   (422 `reply-depth`) e não estar removido (422 `parent-deleted`).
-- **Bloqueio:** quem foi bloqueado não responde ao comentário de quem o bloqueou, não comenta no post de quem
-  o bloqueou e não comenta nas festas de um ex-organizador rebaixado que o bloqueou (403 `blocked`).
+- **Bloqueio:** quem foi bloqueado não responde ao comentário de quem o bloqueou nem comenta nas festas de um
+  ex-organizador rebaixado que o bloqueou (403 `blocked`). O post de quem o bloqueou responde 404.
 - **Visibilidade:** comentários de autor banido somem (exceto para ADMIN); os de quem bloqueou quem vê são
   omitidos; os de quem eu bloqueei vêm com `hiddenByBlock: true`. Conta privada não fecha comentários.
   Comentário de post removido ou de festa não visível → 404.

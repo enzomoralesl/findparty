@@ -55,7 +55,7 @@ removido vem sem menções. Conta excluída tem as menções apagadas (o texto f
 ## Testes
 
 `MentionsTest`, `MentionServiceTest`; integração em `blockBetweenRegularUsersHidesProfilesBothWaysAndPreventsMentions`
-(não rodado).
+(rodado em 29/12/2026, passa).
 
 ## Limitações
 

@@ -322,7 +322,7 @@ Paginação: `?page=0&size=20` (máximo 100, sem `sort` livre), resposta `PageRe
 | PUT / DELETE | /parties/{id}/ratings/{ratingId}/reply | quem gere a festa/Adm | RatingReplyRequest{text ≤ 1000}; resposta pública; editar limpa `outdated`; vale também para avaliações de quem o organizador bloqueou | 200 / 204, 403, 404 |
 | GET / POST | /parties/{id}/posts | Pub / Auth | PostRequest{text ≤ 2000, imageKeys ≤ 4}; PostResponse traz `mentions` (seção 5.2, MentionService); posts de conta privada só para seguidores, para quem modera a festa e ADMIN; os de quem eu bloqueei vêm com `hiddenByBlock: true` | 200 / 201, 403 (`blocked`) |
 | GET / PATCH / DELETE | /posts/{postId} | Pub / Dono / Dono, quem modera a festa ou Adm | | 200, 204, 404 |
-| GET / POST | /parties/{id}/comments · /posts/{postId}/comments | Pub / Auth | lista só os de topo, com as 2 primeiras respostas; CommentRequest{text ≤ 1000, parentId?}; CommentResponse traz `mentions`; os de quem eu bloqueei vêm com `hiddenByBlock: true` | 200 / 201, 403 (`blocked`), 422 |
+| GET / POST | /parties/{id}/comments · /posts/{postId}/comments | Pub / Auth | lista só os de topo, com as 2 primeiras respostas; CommentRequest{text ≤ 1000, parentId?}; CommentResponse traz `mentions`; os de quem eu bloqueei vêm com `hiddenByBlock: true` | 200 / 201, 403 (`blocked`), 404 (inclusive post de quem me bloqueou), 422 |
 | GET | /comments/{commentId}/replies | Pub | | 200, 404 |
 | PATCH / DELETE | /comments/{commentId} | Dono / Dono, quem modera a festa ou Adm | remoção é soft; editar refaz as menções | 200, 204 |
 
@@ -369,7 +369,7 @@ Decisões tomadas com o dono do projeto para resolver regras que se contradiziam
 1. **Classificação etária.** A idade mínima de cadastro é configuração (`app.signup.min-age`, padrão 18). O bloqueio do "vou" pela classificação etária fica como **salvaguarda**: é validado no `AttendanceService` e coberto por teste com a idade mínima configurada abaixo de 18 (`AttendanceServiceTest`, `AgeRatingIntegrationTest`). Com o padrão, todo usuário tem a idade de qualquer festa e a classificação é **informativa**: aparece na festa e serve de filtro de busca. Não é código morto.
 2. **Bloqueio: só entre usuários comuns** (decisão do dono do projeto). Organizador e ADMIN não bloqueiam ninguém e não podem ser bloqueados (403 `block-not-allowed`); virar organizador ou ADMIN desfaz os bloqueios que a pessoa fez e os que recebeu (`AccountLifecycleService.changeRole`). Se A bloqueia B:
    - **os perfis somem um para o outro, nos dois sentidos** (como no Instagram): o perfil responde 404, sem revelar que existe; cada um some da busca de pessoas e das listas de seguidores e seguindo do outro; seguir responde 404;
-   - B não comenta nem responde em nada que pertença a A: os posts de A e os comentários de A (`blocked`, 403). Se A for um ex-organizador rebaixado a USER, vale também para as festas que ele organizou;
+   - B não comenta nem responde em nada que pertença a A: comentar no post de A responde 404, como se ele não existisse, e responder a um comentário de A responde 403 (`blocked`). Se A for um ex-organizador rebaixado a USER, o 403 vale também para as festas que ele organizou;
    - **os dois não se mencionam** (`BlockPolicy.canMention`): o `@username` fica como texto comum, sem link e sem aviso, e nada revela o bloqueio. Uma menção a um deles feita por um terceiro aparece para todos, inclusive para o outro, mas o perfil não abre (404);
    - para A, **todo** conteúdo de B (comentário, post, avaliação) vem com `hiddenByBlock: true`, e o cliente o mostra recolhido como "conteúdo de usuário bloqueado", expansível. Nada é omitido, sem exceção por tipo;
    - para B, os comentários, posts e avaliações de A não aparecem (são omitidos, não recolhidos);
@@ -661,25 +661,24 @@ Comandos: `./mvnw verify` roda tudo; `./mvnw test "-Dtest=!*IntegrationTest" "-D
 | 9. Contas | verificação de e-mail, recuperação de senha, troca de e-mail e de username, bloqueio de login, data de nascimento e termos, exportação de dados | feito |
 | 10. Festas, 2ª rodada | preço em três estados, locais, line-up, adiamento, séries, reivindicação de festa importada, busca por área do mapa e por texto indexado, média bayesiana, resposta do organizador | feito |
 | 11. Convivência e moderação | notificações, bloqueio entre usuários, privacidade da lista de participantes, status REMOVIDA, denúncia de avaliação, trilha de auditoria | feito |
-| 12. Políticas e contas privadas | regras de permissão e visibilidade centralizadas em `security/`, as 8 decisões da seção 5.1, status SUSPENSA, banimento reversível, exclusão completa da conta, contas privadas com pedidos para seguir | feito; testes de integração escritos e não rodados |
-| 13. Menções e bloqueio entre usuários comuns | `@username` em comentários e posts com notificação, bloqueio restrito ao papel USER, perfis invisíveis nos dois sentidos entre quem se bloqueou | feito; testes de integração escritos e não rodados |
+| 12. Políticas e contas privadas | regras de permissão e visibilidade centralizadas em `security/`, as 8 decisões da seção 5.1, status SUSPENSA, banimento reversível, exclusão completa da conta, contas privadas com pedidos para seguir | feito |
+| 13. Menções e bloqueio entre usuários comuns | `@username` em comentários e posts com notificação, bloqueio restrito ao papel USER, perfis invisíveis nos dois sentidos entre quem se bloqueou | feito |
 
-**Validação (23/11/2026, JDK 25, Maven 3.10.0 pelo wrapper):** o projeto compila e os **510 testes sem Docker passam** (234 deles são os casos da matriz de visibilidade). **Os testes de integração e a execução com banco real nunca foram rodados** (a máquina não tem Docker nem PostgreSQL). Ficam sem validação:
-- todas as migrations Flyway (V1 a V14), inclusive os blocos `DO` da V11, da V12 e da V13 que recriam constraints;
-- todo o SQL nativo: busca por raio e por área do mapa, `LIKE` com trigramas, contadores, upserts, notificações em lote (inclusive o aviso de festa removida com a cópia do título), lembretes por data de início, orçamento diário, recálculo das médias e a limpeza da conta excluída (`AccountCleanupRepository`);
-- os testes de integração das 8 decisões, da conta privada e das menções (`PolicyRulesIntegrationTest`, `AgeRatingIntegrationTest`);
-- o mapeamento das colunas `geometry`;
-- a imagem `maven:3.10.0-eclipse-temurin-25` do `Dockerfile` e a `postgis/postgis:17-3.5` do `compose.yaml`;
-- o envio real de e-mail (SMTP) e as chamadas reais à Ticketmaster e ao S3.
+**Validação (29/12/2026, JDK 25, Maven 3.10.0, Docker):** os **510 testes sem Docker passam** (234 deles são os casos da matriz de visibilidade). Os **23 testes de integração** também passam, rodados pela primeira vez contra um PostGIS real. A aplicação também subiu com banco real e foi usada pelo app mobile (cadastro, busca, interações, posts com foto, denúncias, organizador e moderação).
 
-Próximo passo: `./mvnw verify` numa máquina com Docker.
+O que essa primeira execução revelou:
+- a V11 não aplicava em banco nenhum: `NAO_INFORMADA` não cabia no `VARCHAR(10)` de `parties.age_rating` (corrigido);
+- buscar pessoas, contas ou locais com `_` ou `%` não achava nada, porque o `LIKE` do JPQL não tinha `escape` (corrigido);
+- comentar no post de quem bloqueou responde 404, e não 403 `blocked` como estava documentado: o post já está oculto para quem foi bloqueado. O teste e a documentação passaram a seguir o código.
+
+Ficam sem validação: a imagem do `Dockerfile`, o envio real de e-mail (SMTP), as chamadas reais à Ticketmaster e ao S3, e o SQL sob concorrência ou carga.
 
 ---
 
 ## 11. Riscos, limitações e perguntas em aberto
 
 **Riscos**
-1. Nada rodou contra um PostgreSQL real (ver a validação acima). O primeiro `./mvnw verify` com Docker pode revelar erros de SQL ou de migration.
+1. O SQL nativo rodou contra um PostGIS real só com poucos dados (ver a validação acima); desempenho e concorrência não foram medidos.
 2. Cobertura da Ticketmaster no Brasil não medida. Se for baixa, entra outro adapter (PredictHQ é pago).
 3. Termos de uso da Ticketmaster (atribuição, cache, imagens) precisam de revisão antes de produção.
 4. O feed calculado na leitura degrada para quem segue muita gente; a evolução é gravar o feed na escrita.
