@@ -87,9 +87,9 @@ class PolicyRulesIntegrationTest extends AbstractIntegrationTest {
         profile(c, "blk_a").andExpect(status().isOk());
         profile(c, "blk_b").andExpect(status().isOk());
         mvc.perform(get(API + "/users").param("q", "blk_a").header(HttpHeaders.AUTHORIZATION, bearer(b)))
-                .andExpect(jsonPath("$.content", hasSize(0)));
+                .andExpect(jsonPath("$.content[?(@.username == 'blk_a')]", hasSize(0)));
         mvc.perform(get(API + "/users").param("q", "blk_b").header(HttpHeaders.AUTHORIZATION, bearer(a)))
-                .andExpect(jsonPath("$.content", hasSize(0)));
+                .andExpect(jsonPath("$.content[?(@.username == 'blk_b')]", hasSize(0)));
         mvc.perform(put(API + "/users/blk_a/follow").header(HttpHeaders.AUTHORIZATION, bearer(b)))
                 .andExpect(status().isNotFound());
 
@@ -421,7 +421,7 @@ class PolicyRulesIntegrationTest extends AbstractIntegrationTest {
         String body = mvc.perform(get(API + "/admin/users").param("q", username)
                         .header(HttpHeaders.AUTHORIZATION, bearer(admin)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        List<Number> ids = JsonPath.read(body, "$.content[?(@.username == '" + username + "')].id");
+        List<Number> ids = JsonPath.read(body, "$.content[?(@.username == '" + username + "')].internalId");
         return ids.getFirst().longValue();
     }
 

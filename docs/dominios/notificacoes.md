@@ -62,7 +62,7 @@ Tabela `notifications` com índices `(recipient_id, created_at DESC, id DESC)`, 
 
 `NotificationMapperTest`. Sem teste: `NotificationRecorder` (lacuna); integração em
 `audienceOfARemovedPartyGetsANotificationWithoutALink` e `rescheduledPartyWarnsTheAudienceAndGetsANewReminder`
-(não rodados).
+(rodados em 29/12/2026, passam).
 
 ## Pontos de atenção
 

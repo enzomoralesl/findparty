@@ -54,4 +54,4 @@ organizador).
 ## Testes
 
 `ReportServiceTest`; integração: `PartyFlowIntegrationTest.partyRemovedByModerationDisappearsForThePublicButNotForItsOwner`
-(não rodado).
+(rodado em 29/12/2026, passa).

@@ -51,7 +51,9 @@ Efeitos de "A bloqueou B", aplicados nos outros domínios:
 
 `BlockServiceTest`, `BlockPolicyTest`, a matriz do `ContentVisibilityPolicyTest`; integração:
 `blockBetweenRegularUsersHidesProfilesBothWaysAndPreventsMentions` e `becomingOrganizerUndoesTheBlocks`
-(não rodados).
+(rodados em 29/12/2026). O segundo passa. O primeiro falha: espera 403 `blocked` quando quem foi bloqueado comenta no
+post ou responde ao comentário de quem o bloqueou, mas a API responde 404, porque a visibilidade é conferida antes e
+esconde o conteúdo. Falta decidir qual dos dois vale.
 
 ## Pontos de atenção
 

@@ -661,25 +661,24 @@ Comandos: `./mvnw verify` roda tudo; `./mvnw test "-Dtest=!*IntegrationTest" "-D
 | 9. Contas | verificação de e-mail, recuperação de senha, troca de e-mail e de username, bloqueio de login, data de nascimento e termos, exportação de dados | feito |
 | 10. Festas, 2ª rodada | preço em três estados, locais, line-up, adiamento, séries, reivindicação de festa importada, busca por área do mapa e por texto indexado, média bayesiana, resposta do organizador | feito |
 | 11. Convivência e moderação | notificações, bloqueio entre usuários, privacidade da lista de participantes, status REMOVIDA, denúncia de avaliação, trilha de auditoria | feito |
-| 12. Políticas e contas privadas | regras de permissão e visibilidade centralizadas em `security/`, as 8 decisões da seção 5.1, status SUSPENSA, banimento reversível, exclusão completa da conta, contas privadas com pedidos para seguir | feito; testes de integração escritos e não rodados |
-| 13. Menções e bloqueio entre usuários comuns | `@username` em comentários e posts com notificação, bloqueio restrito ao papel USER, perfis invisíveis nos dois sentidos entre quem se bloqueou | feito; testes de integração escritos e não rodados |
+| 12. Políticas e contas privadas | regras de permissão e visibilidade centralizadas em `security/`, as 8 decisões da seção 5.1, status SUSPENSA, banimento reversível, exclusão completa da conta, contas privadas com pedidos para seguir | feito |
+| 13. Menções e bloqueio entre usuários comuns | `@username` em comentários e posts com notificação, bloqueio restrito ao papel USER, perfis invisíveis nos dois sentidos entre quem se bloqueou | feito; um teste de integração falha (ver a validação abaixo) |
 
-**Validação (23/11/2026, JDK 25, Maven 3.10.0 pelo wrapper):** o projeto compila e os **510 testes sem Docker passam** (234 deles são os casos da matriz de visibilidade). **Os testes de integração e a execução com banco real nunca foram rodados** (a máquina não tem Docker nem PostgreSQL). Ficam sem validação:
-- todas as migrations Flyway (V1 a V14), inclusive os blocos `DO` da V11, da V12 e da V13 que recriam constraints;
-- todo o SQL nativo: busca por raio e por área do mapa, `LIKE` com trigramas, contadores, upserts, notificações em lote (inclusive o aviso de festa removida com a cópia do título), lembretes por data de início, orçamento diário, recálculo das médias e a limpeza da conta excluída (`AccountCleanupRepository`);
-- os testes de integração das 8 decisões, da conta privada e das menções (`PolicyRulesIntegrationTest`, `AgeRatingIntegrationTest`);
-- o mapeamento das colunas `geometry`;
-- a imagem `maven:3.10.0-eclipse-temurin-25` do `Dockerfile` e a `postgis/postgis:17-3.5` do `compose.yaml`;
-- o envio real de e-mail (SMTP) e as chamadas reais à Ticketmaster e ao S3.
+**Validação (29/12/2026, JDK 25, Maven 3.10.0, Docker):** os **510 testes sem Docker passam** (234 deles são os casos da matriz de visibilidade). Dos **23 testes de integração**, rodados pela primeira vez contra um PostGIS real, **22 passam**. A aplicação também subiu com banco real e foi usada pelo app mobile (cadastro, busca, interações, posts com foto, denúncias, organizador e moderação).
 
-Próximo passo: `./mvnw verify` numa máquina com Docker.
+O que essa primeira execução revelou:
+- a V11 não aplicava em banco nenhum: `NAO_INFORMADA` não cabia no `VARCHAR(10)` de `parties.age_rating` (corrigido);
+- buscar pessoas, contas ou locais com `_` ou `%` não achava nada, porque o `LIKE` do JPQL não tinha `escape` (corrigido);
+- **em aberto:** `blockBetweenRegularUsersHidesProfilesBothWaysAndPreventsMentions` falha. A seção 5.1, item 2, promete 403 `blocked` quando B comenta no post ou responde ao comentário de A; o código responde 404, porque o conteúdo de A já está oculto para B. É preciso escolher um dos dois.
+
+Ficam sem validação: a imagem do `Dockerfile`, o envio real de e-mail (SMTP), as chamadas reais à Ticketmaster e ao S3, e o SQL sob concorrência ou carga.
 
 ---
 
 ## 11. Riscos, limitações e perguntas em aberto
 
 **Riscos**
-1. Nada rodou contra um PostgreSQL real (ver a validação acima). O primeiro `./mvnw verify` com Docker pode revelar erros de SQL ou de migration.
+1. O SQL nativo rodou contra um PostGIS real só com poucos dados (ver a validação acima); desempenho e concorrência não foram medidos.
 2. Cobertura da Ticketmaster no Brasil não medida. Se for baixa, entra outro adapter (PredictHQ é pago).
 3. Termos de uso da Ticketmaster (atribuição, cache, imagens) precisam de revisão antes de produção.
 4. O feed calculado na leitura degrada para quem segue muita gente; a evolução é gravar o feed na escrita.

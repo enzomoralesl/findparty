@@ -41,6 +41,8 @@ $$
             END LOOP;
     END
 $$;
+-- 'NAO_INFORMADA' tem 13 caracteres e não cabe no VARCHAR(10) da V2.
+ALTER TABLE parties ALTER COLUMN age_rating TYPE VARCHAR(20);
 ALTER TABLE parties
     ADD CONSTRAINT ck_parties_age_rating
         CHECK (age_rating IN ('LIVRE', 'CATORZE', 'DEZESSEIS', 'DEZOITO', 'NAO_INFORMADA')),

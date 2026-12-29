@@ -56,4 +56,4 @@ aceito vira linha em `follows` e sai de `follow_requests`. Inserts com `ON CONFL
 ## Testes
 
 `FollowServiceTest`; integração: `privateAccountTurnsFollowIntoARequestAndClosesItsContent` em
-`PolicyRulesIntegrationTest` (não rodado).
+`PolicyRulesIntegrationTest` (rodado em 29/12/2026, passa).

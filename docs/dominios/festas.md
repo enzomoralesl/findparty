@@ -166,7 +166,7 @@ Qualquer status pode ir para REMOVIDA por decisão de denúncia. Transição inv
 ## Testes
 
 `PartyServiceTest`, `PartyLookupTest`, `DateRangesTest`, `PartyControllerTest` (`@WebMvcTest` com segurança);
-integração: `PartyFlowIntegrationTest` e casos de `PolicyRulesIntegrationTest` (não rodados). Sem teste:
+integração: `PartyFlowIntegrationTest` e casos de `PolicyRulesIntegrationTest` (rodados em 29/12/2026, passam). Sem teste:
 `PartySearchService` (só por integração), `PartyClaimService`.
 
 ## Pontos de atenção

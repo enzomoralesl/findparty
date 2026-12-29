@@ -87,5 +87,5 @@ Regras:
 - `ContentVisibilityPolicyTest`: matriz de **234 casos** (estado do autor × quem vê × bloqueios nos dois
   sentidos × conta privada × seguidor × tipo de conteúdo, menos as combinações impossíveis), com as
   expectativas escritas de forma independente da política. Mais 3 testes avulsos.
-- `PolicyRulesIntegrationTest`: um teste de integração por decisão da seção 5.1 do `CLAUDE.md` (não rodado:
-  exige Docker).
+- `PolicyRulesIntegrationTest`: um teste de integração por decisão da seção 5.1 do `CLAUDE.md` (exige Docker;
+  rodado em 29/12/2026, passa menos o caso do bloqueio, ver [bloqueio](bloqueio.md)).

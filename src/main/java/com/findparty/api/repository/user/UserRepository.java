@@ -46,9 +46,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query("""
             select u from User u
             where u.deletedAt is null and (
-                lower(u.username) like lower(concat('%', :q, '%'))
-                or lower(u.email) like lower(concat('%', :q, '%'))
-                or lower(u.name) like lower(concat('%', :q, '%')))
+                lower(u.username) like lower(concat('%', :q, '%')) escape '\\'
+                or lower(u.email) like lower(concat('%', :q, '%')) escape '\\'
+                or lower(u.name) like lower(concat('%', :q, '%')) escape '\\')
             order by u.createdAt desc, u.id desc
             """)
     Page<User> search(@Param("q") String q, Pageable pageable);
@@ -61,7 +61,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query("""
             select u from User u
             where u.deletedAt is null and u.enabled = true
-              and (lower(u.username) like concat('%', :q, '%') or lower(u.name) like concat('%', :q, '%'))
+              and (lower(u.username) like concat('%', :q, '%') escape '\\' or lower(u.name) like concat('%', :q, '%') escape '\\')
               and not exists (select 1 from UserBlock b
                               where (b.blocker = u and b.blocked.id = :blockFilterId)
                                  or (b.blocked = u and b.blocker.id = :blockFilterId))
