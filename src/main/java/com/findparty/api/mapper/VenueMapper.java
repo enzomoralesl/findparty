@@ -16,9 +16,9 @@ public class VenueMapper {
         this.media = media;
     }
 
-    public VenueResponse toResponse(Venue v, @Nullable Boolean followedByMe) {
+    public VenueResponse toResponse(Venue v, @Nullable Boolean followedByMe, @Nullable Boolean canEdit) {
         return new VenueResponse(v.getPublicId(), v.getName(), v.getAddress(), v.getCity(),
                 GeoUtils.latitude(v.getLocation()), GeoUtils.longitude(v.getLocation()),
-                v.getDescription(), media.resolveUrl(v.getImageKey()), v.getFollowerCount(), followedByMe);
+                v.getDescription(), media.resolveUrl(v.getImageKey()), v.getFollowerCount(), followedByMe, canEdit);
     }
 }

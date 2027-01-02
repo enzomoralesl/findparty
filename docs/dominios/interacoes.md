@@ -27,7 +27,7 @@ Tabelas: `party_likes`, `favorites`, `attendances` (`going_at`, `attended_at`, `
 | DELETE | `/parties/{id}/attendance` | Auth | 204; 409 `has-rating` |
 | GET | `/parties/{id}/attendees?status=GOING` | Auth | Page de `UserSummary` |
 | GET | `/users/me/favorites?when=upcoming\|past\|all` | Auth | |
-| GET | `/users/me/attendances?status=` | Auth | Mais recentes primeiro |
+| GET | `/users/me/attendances?status=&when=upcoming\|past\|all` | Auth | `upcoming`: a mais próxima primeiro, com as adiadas; `past`: a mais recente primeiro; `all` (padrão): pela data em que a presença foi marcada; outro valor → 400 `invalid-filter` |
 
 Rascunho → 404 e festa removida → 410 em todas as interações.
 

@@ -31,16 +31,17 @@ public class UserMapper {
         return toSummary(u, null);
     }
 
-    public UserSummary toSummary(User u, @Nullable Boolean followedByMe) {
+    public UserSummary toSummary(User u, @Nullable FollowStatus followStatus) {
         return new UserSummary(u.getPublicId(), u.getUsername(), u.getName(), media.resolveUrl(u.getPhotoKey()),
-                u.isPrivateAccount(), followedByMe);
+                u.isPrivateAccount(), followStatus == null ? null : followStatus == FollowStatus.FOLLOWING, followStatus);
     }
 
     public PublicProfileResponse toPublicProfile(User u, PublicProfileResponse.Counters counters,
-                                                 @Nullable FollowStatus followStatus) {
+                                                 @Nullable FollowStatus followStatus,
+                                                 @Nullable Boolean followsMe) {
         return PublicProfileResponse.withRole(u.getPublicId(), u.getName(), u.getUsername(), u.getCity(),
                 media.resolveUrl(u.getPhotoKey()), u.getBio(), u.getRole(), u.isPrivateAccount(), u.getCreatedAt(),
-                counters, followStatus);
+                counters, followStatus, followsMe);
     }
 
     public AdminUserResponse toAdmin(User u) {

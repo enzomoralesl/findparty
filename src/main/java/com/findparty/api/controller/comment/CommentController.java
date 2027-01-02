@@ -67,6 +67,12 @@ public class CommentController {
         return commentService.commentOnPost(me, postId, request);
     }
 
+    @GetMapping("/comments/{commentId}")
+    @Operation(summary = "Um comentário, com a prévia das respostas e a festa ou o post a que pertence")
+    public CommentResponse get(@PathVariable UUID commentId, @CurrentUser @Nullable AuthenticatedUser me) {
+        return commentService.get(commentId, me);
+    }
+
     @GetMapping("/comments/{commentId}/replies")
     @Operation(summary = "Respostas de um comentário")
     public PageResponse<CommentResponse> replies(@PathVariable UUID commentId, @CurrentUser @Nullable AuthenticatedUser me,

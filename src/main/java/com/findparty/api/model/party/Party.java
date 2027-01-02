@@ -1,6 +1,7 @@
 package com.findparty.api.model.party;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -194,6 +195,16 @@ public class Party extends BaseEntity {
 
     public boolean isOwnedBy(Long userId) {
         return organizer != null && organizer.getId().equals(userId);
+    }
+
+    /** Aceita "vou": publicada que ainda não terminou, ou adiada (a data original não importa mais). */
+    public boolean acceptsGoing(Instant now) {
+        return status == PartyStatus.ADIADA || (status == PartyStatus.PUBLICADA && !hasEnded(now));
+    }
+
+    /** A festa aconteceu, já terminou e o prazo contado do término ({@code window}) ainda não venceu. */
+    public boolean isWithinWindowAfterEnd(Instant now, Duration window) {
+        return status.isPublic() && !status.didNotHappen() && hasEnded(now) && !now.isAfter(endsAt.plus(window));
     }
 
     public boolean hasEnded(Instant now) {

@@ -21,7 +21,7 @@ public class EmailVerificationPolicy {
     public void requireVerified(User user) {
         if (required && !user.isEmailVerified()) {
             throw new ForbiddenActionException("email-not-verified",
-                    "Confirme seu e-mail para usar este recurso (POST /auth/resend-verification reenvia o link)");
+                    "Confirme seu e-mail para usar este recurso. Dá para pedir um novo link nas configurações da conta");
         }
     }
 }

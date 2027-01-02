@@ -20,7 +20,8 @@ import org.jspecify.annotations.Nullable;
  * PATCH: campos nulos não são alterados. Latitude e longitude vêm juntas. Enviar {@code venueId} troca para
  * um local cadastrado; enviar {@code venueName}/{@code city}/coordenadas troca para um local avulso.
  * Para tornar a festa gratuita ou sem preço definido, envie {@code pricing} FREE ou UNKNOWN (os valores são
- * apagados).
+ * apagados). Com {@code pricing} PAID e um valor, os dois valores são substituídos: o que não vier é apagado;
+ * um valor sem {@code pricing} mantém o outro. {@code ticketUrl} vazio apaga o link.
  */
 public record PartyUpdateRequest(
         @Nullable @Size(min = 1, max = 150) String title,
@@ -39,7 +40,7 @@ public record PartyUpdateRequest(
         @Nullable @PositiveOrZero BigDecimal priceMax,
         @Nullable @Pattern(regexp = "^[A-Z]{3}$") String currency,
         @Nullable AgeRating ageRating,
-        @Nullable @Size(max = 500) @Pattern(regexp = "^https://.+", message = "deve ser uma URL https") String ticketUrl,
+        @Nullable @Size(max = 500) @Pattern(regexp = "^(https://.+)?$", message = "deve ser uma URL https") String ticketUrl,
         @Nullable @Size(min = 1, max = 5) List<@NotBlank String> genres,
         @Nullable @Size(max = 10) List<@NotBlank String> imageKeys,
         @Nullable @Size(max = 30) List<@NotBlank @Size(max = 100) String> lineup) {

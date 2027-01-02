@@ -18,11 +18,14 @@ public class AccountMailer {
 
     private final ApplicationEventPublisher events;
     private final String linkBase;
+    private final String appLinkBase;
 
     public AccountMailer(ApplicationEventPublisher events, AppProperties props) {
         this.events = events;
         String base = props.mail().linkBaseUrl();
         this.linkBase = base.endsWith("/") ? base.substring(0, base.length() - 1) : base;
+        String app = props.mail().appLinkBaseUrl().strip();
+        this.appLinkBase = app.isEmpty() || app.endsWith("/") ? app : app + "/";
     }
 
     public void verification(User user, String token) {
@@ -33,7 +36,7 @@ public class AccountMailer {
                 %s
 
                 Se você não criou uma conta no FindParty, ignore esta mensagem.
-                """.formatted(user.getName(), link("/verify-email", token)));
+                """.formatted(user.getName(), links("/verify-email", token)));
     }
 
     public void passwordReset(User user, String token) {
@@ -44,7 +47,7 @@ public class AccountMailer {
                 %s
 
                 Se não foi você, ignore esta mensagem: sua senha continua a mesma.
-                """.formatted(user.getName(), link("/reset-password", token)));
+                """.formatted(user.getName(), links("/reset-password", token)));
     }
 
     public void emailChange(User user, String newEmail, String token) {
@@ -55,7 +58,7 @@ public class AccountMailer {
                 %s
 
                 Se você não pediu essa troca, ignore esta mensagem.
-                """.formatted(user.getName(), link("/confirm-email", token)));
+                """.formatted(user.getName(), links("/confirm-email", token)));
     }
 
     public void accountLocked(User user, Duration lockDuration) {
@@ -73,7 +76,16 @@ public class AccountMailer {
         events.publishEvent(new MailMessage(to, subject, body));
     }
 
-    private String link(String path, String token) {
-        return linkBase + path + "?token=" + URLEncoder.encode(token, StandardCharsets.UTF_8);
+    /** O link do app web e, se configurado, o que abre o app do celular, com o código para digitar nele. */
+    private String links(String path, String token) {
+        String query = "?token=" + URLEncoder.encode(token, StandardCharsets.UTF_8);
+        String web = linkBase + path + query;
+        return appLinkBase.isBlank() ? web : """
+                %s
+
+                No celular, com o app instalado:
+                %s
+                Se o link não abrir, copie este código e cole no app: %s""".formatted(web,
+                appLinkBase + path.substring(1) + query, token);
     }
 }

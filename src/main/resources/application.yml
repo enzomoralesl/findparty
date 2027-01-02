@@ -81,6 +81,7 @@ app:
     mode: log                       # log = escreve o e-mail no log; smtp = envia por spring.mail.*
     from: no-reply@findparty.local
     link-base-url: http://localhost:3000   # base dos links enviados por e-mail (app web)
+    app-link-base-url: "findparty://"      # base dos links que abrem o app do celular (vazio = só o link web)
   cors:
     allowed-origins:
       - http://localhost:3000

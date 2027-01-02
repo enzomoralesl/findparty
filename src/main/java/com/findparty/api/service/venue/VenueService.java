@@ -86,7 +86,7 @@ public class VenueService {
             media.requireOwnedKeys(me, UploadPurpose.VENUE_IMAGE, List.of(imageKey));
         }
         venue.setImageKey(imageKey);
-        return mapper.toResponse(venues.save(venue), false);
+        return mapper.toResponse(venues.save(venue), false, true);
     }
 
     /** Quem cadastrou o local e ainda é ORGANIZER, ou ADMIN (OrganizerPolicy). Locais importados só por ADMIN. */
@@ -123,16 +123,16 @@ public class VenueService {
             }
             venue.setImageKey(imageKey);
         }
-        return mapper.toResponse(venue, venueFollows.existsByUserIdAndVenueId(me.getId(), venue.getId()));
+        return mapper.toResponse(venue, venueFollows.existsByUserIdAndVenueId(me.getId(), venue.getId()), true);
     }
 
     @Transactional(readOnly = true)
     public VenueResponse get(UUID venueId, @Nullable AuthenticatedUser viewer) {
         Venue venue = requireEntity(venueId);
-        Boolean followedByMe = currentUser.optional(viewer)
-                .map(me -> venueFollows.existsByUserIdAndVenueId(me.getId(), venue.getId()))
-                .orElse(null);
-        return mapper.toResponse(venue, followedByMe);
+        return currentUser.optional(viewer)
+                .map(me -> mapper.toResponse(venue, venueFollows.existsByUserIdAndVenueId(me.getId(), venue.getId()),
+                        organizers.canManageVenue(me, venue)))
+                .orElseGet(() -> mapper.toResponse(venue, null, null));
     }
 
     /** Busca por nome e/ou cidade; os mais seguidos primeiro. */
@@ -140,7 +140,7 @@ public class VenueService {
     public PageResponse<VenueResponse> search(@Nullable String q, @Nullable String city, Pageable pageable) {
         String name = q == null ? "" : TextUtils.escapeLike(q.strip().toLowerCase(Locale.ROOT));
         String cityNormalized = city == null || city.isBlank() ? "" : TextUtils.normalizeCity(city);
-        return PageResponse.of(venues.search(cityNormalized, name, pageable), v -> mapper.toResponse(v, null));
+        return PageResponse.of(venues.search(cityNormalized, name, pageable), v -> mapper.toResponse(v, null, null));
     }
 
     /** {@code when}: upcoming (padrão) ou past. */
@@ -177,7 +177,8 @@ public class VenueService {
     @Transactional(readOnly = true)
     public PageResponse<VenueResponse> followed(AuthenticatedUser principal, Pageable pageable) {
         User me = currentUser.require(principal);
-        return PageResponse.of(venueFollows.findFollowedBy(me.getId(), pageable), v -> mapper.toResponse(v, true));
+        return PageResponse.of(venueFollows.findFollowedBy(me.getId(), pageable), 
+                v -> mapper.toResponse(v, true, organizers.canManageVenue(me, v)));
     }
 
     /** Uso interno de outros services. */

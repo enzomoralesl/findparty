@@ -40,7 +40,7 @@ public class PartyMapper {
         String cover = p.getImages().isEmpty() ? null : media.resolveUrl(p.getImages().getFirst());
         Double distanceKm = distanceMeters == null ? null : Math.round(distanceMeters / 100.0) / 10.0;
         return new PartySummaryResponse(p.getPublicId(), p.getTitle(), p.getStartsAt(), p.getEndsAt(),
-                p.getVenueName(), p.getCity(),
+                p.getTimezone(), p.getVenueName(), p.getCity(),
                 GeoUtils.latitude(p.getLocation()), GeoUtils.longitude(p.getLocation()),
                 cover, p.getPriceType(), p.getPriceMin(), p.getPriceMax(), p.getCurrency(), p.isFree(), genres(p),
                 p.getStatus(), p.getOrigin(), p.getLikeCount(), p.getFavoriteCount(), p.getGoingCount(),

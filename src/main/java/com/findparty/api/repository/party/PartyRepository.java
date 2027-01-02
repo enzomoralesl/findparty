@@ -21,6 +21,9 @@ public interface PartyRepository extends JpaRepository<Party, Long>, PartySearch
     @EntityGraph(attributePaths = {"organizer", "genres", "venue"})
     Optional<Party> findByPublicId(UUID publicId);
 
+    @EntityGraph(attributePaths = "organizer")
+    List<Party> findByPublicIdIn(Collection<UUID> publicIds);
+
     Optional<Party> findByProviderAndExternalId(String provider, String externalId);
 
     Page<Party> findByOrganizerId(Long organizerId, Pageable pageable);

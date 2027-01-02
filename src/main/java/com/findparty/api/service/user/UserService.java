@@ -212,7 +212,7 @@ public class UserService {
                 follows.countByFollowerId(user.getId()),
                 favorites.countByUserId(user.getId()),
                 ratings.countByUserId(user.getId()));
-        return mapper.toPublicProfile(user, counters, followStatus(viewer, user));
+        return mapper.toPublicProfile(user, counters, followStatus(viewer, user), followsViewer(user, viewer));
     }
 
     /**
@@ -227,11 +227,23 @@ public class UserService {
             throw new BadRequestException("query-too-short", "Digite pelo menos 2 caracteres para buscar");
         }
         Page<User> page = users.searchPublic(term, visibility.viewerOf(me).blockFilterId(), pageable);
-        if (page.isEmpty()) {
-            return PageResponse.of(page, mapper::toSummary);
+        return withFollowStatus(page, me);
+    }
+
+    /**
+     * Uso interno de outros services: preenche {@code followedByMe} e {@code followStatus} da página inteira com
+     * duas consultas. Sem usuário logado, os dois ficam nulos.
+     */
+    @Transactional(readOnly = true)
+    public PageResponse<UserSummary> withFollowStatus(Page<User> page, @Nullable User viewer) {
+        if (viewer == null || page.isEmpty()) {
+            return PageResponse.of(page, u -> mapper.toSummary(u));
         }
-        Set<Long> followed = follows.findFolloweeIdsAmong(me.getId(), page.getContent().stream().map(User::getId).toList());
-        return PageResponse.of(page, u -> mapper.toSummary(u, followed.contains(u.getId())));
+        List<Long> ids = page.getContent().stream().map(User::getId).toList();
+        Set<Long> followed = follows.findFolloweeIdsAmong(viewer.getId(), ids);
+        Set<Long> requested = followRequests.findTargetIdsAmong(viewer.getId(), ids);
+        return PageResponse.of(page, u -> mapper.toSummary(u, followed.contains(u.getId()) ? FollowStatus.FOLLOWING
+                : requested.contains(u.getId()) ? FollowStatus.REQUESTED : FollowStatus.NONE));
     }
 
     /**
@@ -312,7 +324,7 @@ public class UserService {
         User admin = currentUser.require(principal);
         User user = requireById(userId);
         if (user.getId().equals(admin.getId())) {
-            throw new BadRequestException("self-delete", "Use DELETE /users/me para excluir a própria conta");
+            throw new BadRequestException("self-delete", "Exclua a própria conta pelas configurações do perfil, não por aqui");
         }
         String username = user.getUsername();
         var publicId = user.getPublicId();
@@ -345,6 +357,11 @@ public class UserService {
         }
         return followRequests.existsByRequesterIdAndTargetId(viewer.getId(), subject.getId())
                 ? FollowStatus.REQUESTED : FollowStatus.NONE;
+    }
+
+    /** {@code subject} segue quem está vendo? Nulo sem usuário logado. */
+    private @Nullable Boolean followsViewer(User subject, @Nullable User viewer) {
+        return viewer == null ? null : follows.existsByFollowerIdAndFolloweeId(subject.getId(), viewer.getId());
     }
 
     private User requireById(Long id) {

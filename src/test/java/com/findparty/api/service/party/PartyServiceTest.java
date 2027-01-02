@@ -255,6 +255,32 @@ class PartyServiceTest {
     }
 
     @Test
+    void sendingPaidWithOnlyOnePriceReplacesBoth() {
+        Party party = published();
+        party.setPrice(PriceType.PAID, new BigDecimal("40"), new BigDecimal("80"), "BRL");
+
+        service.update(principal(organizer), party.getPublicId(), priceUpdate(PriceType.PAID, "50", null));
+
+        assertThat(party.getPriceMin()).isEqualByComparingTo("50");
+        assertThat(party.getPriceMax()).isNull();
+    }
+
+    @Test
+    void anEmptyTicketUrlIsValidAndClearsTheLink() {
+        Party party = published();
+        party.setTicketUrl("https://ingressos.dev/1");
+        PartyUpdateRequest empty = new PartyUpdateRequest(null, null, null, null, null, null, null, null, null, null,
+                null, null, null, null, null, null, "", null, null, null);
+        try (var factory = jakarta.validation.Validation.buildDefaultValidatorFactory()) {
+            assertThat(factory.getValidator().validate(empty)).isEmpty();
+        }
+
+        service.update(principal(organizer), party.getPublicId(), empty);
+
+        assertThat(party.getTicketUrl()).isNull();
+    }
+
+    @Test
     void sendingAPriceTurnsAFreePartyIntoPaid() {
         Party party = published();
 

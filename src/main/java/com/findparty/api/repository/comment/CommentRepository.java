@@ -32,6 +32,10 @@ public interface CommentRepository extends JpaRepository<Comment, Long> {
             "post.party.organizer", "parent", "parent.author"})
     Optional<Comment> findByPublicId(UUID publicId);
 
+    /** Inclui comentários removidos ou ocultos (usado pela moderação). */
+    @EntityGraph(attributePaths = {"author", "party", "post", "post.party"})
+    List<Comment> findByPublicIdIn(Collection<UUID> publicIds);
+
     @EntityGraph(attributePaths = "author")
     @Query("""
             select c from Comment c

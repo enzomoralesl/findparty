@@ -114,7 +114,7 @@ public final class TestFixtures {
                 new AppProperties.Signup(signupMinAge),
                 new AppProperties.Auth("2026-11", false, 5, Duration.ofMinutes(15), Duration.ofDays(30),
                         Duration.ofHours(48), Duration.ofHours(1), Duration.ofHours(24)),
-                new AppProperties.Mail("log", "no-reply@test.dev", "http://localhost:3000"),
+                new AppProperties.Mail("log", "no-reply@test.dev", "http://localhost:3000", "findparty://"),
                 new AppProperties.Cors(List.of("http://localhost:3000")),
                 new AppProperties.RateLimit(false, "memory"),
                 new AppProperties.Storage("local", "./target/test-uploads", "test-signing", Duration.ofMinutes(10),

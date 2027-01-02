@@ -12,7 +12,7 @@ Casas noturnas e espaços de eventos, com página própria, festas futuras e pas
 | Repository | `VenueRepository`, `VenueFollowRepository` |
 | Model | `Venue` (manual com `created_by`, ou importado com `provider` + `external_id`), `VenueFollow` |
 | Mapper | `VenueMapper` |
-| DTOs | `VenueRequest`, `VenueUpdateRequest` → `VenueResponse` (com `followerCount` e `followedByMe`) |
+| DTOs | `VenueRequest`, `VenueUpdateRequest` → `VenueResponse` (com `followerCount`, `followedByMe` e `canEdit`) |
 
 Tabelas: `venues` (`location geometry(Point,4326)`, `city_normalized`, `follower_count` denormalizado, único
 parcial em `(provider, external_id)`, GIN de trigramas no nome) e `venue_follows` (par único).
@@ -23,7 +23,7 @@ parcial em `(provider, external_id)`, GIN de trigramas no nome) e `venue_follows
 |---|---|---|---|
 | GET | `/venues?q=&city=` | Pub | Por nome e/ou cidade; os mais seguidos primeiro |
 | POST | `/venues` | Org | 201 + Location |
-| GET | `/venues/{venueId}` | Pub | `followedByMe` só com login |
+| GET | `/venues/{venueId}` | Pub | `followedByMe` e `canEdit` só com login |
 | PATCH | `/venues/{venueId}` | Quem cadastrou (ainda ORGANIZER) / Adm | Local importado: só ADMIN |
 | GET | `/venues/{venueId}/parties?when=upcoming\|past` | Pub | 400 `invalid-filter` |
 | PUT / DELETE | `/venues/{venueId}/follow` | Auth | 204, idempotentes |
@@ -34,7 +34,8 @@ parcial em `(provider, external_id)`, GIN de trigramas no nome) e `venue_follows
 - Só ORGANIZER ou ADMIN cadastra. A imagem (`imageKey`) precisa ser uma chave de local do próprio usuário com
   upload concluído.
 - Edita quem cadastrou e ainda é ORGANIZER, ou ADMIN; local importado (sem `created_by`), só ADMIN. Latitude e
-  longitude vão juntas.
+  longitude vão juntas. `canEdit` diz ao cliente se quem está vendo pode editar; vem nulo na busca de locais, que não
+  considera quem está vendo.
 - Mudar nome, endereço, cidade ou coordenadas atualiza a cópia do local (e o `search_text`) nas festas futuras
   dele, até 500 festas por edição.
 - Seguir é idempotente e mantém `follower_count`. Quem segue recebe `NEW_PARTY_AT_VENUE` quando uma festa é

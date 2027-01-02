@@ -1,5 +1,6 @@
 package com.findparty.api.repository.rating;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -19,6 +20,9 @@ public interface RatingRepository extends JpaRepository<Rating, Long> {
 
     @EntityGraph(attributePaths = {"user", "party", "party.organizer"})
     Optional<Rating> findByPublicId(UUID publicId);
+
+    @EntityGraph(attributePaths = {"user", "party"})
+    List<Rating> findByPublicIdIn(Collection<UUID> publicIds);
 
     boolean existsByUserIdAndPartyId(Long userId, Long partyId);
 

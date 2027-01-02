@@ -78,6 +78,7 @@ Em dev:
 | `APP_JWT_SECRET` | segredo HS256, com pelo menos 32 bytes |
 | `DATABASE_URL`, `DATABASE_USERNAME`, `DATABASE_PASSWORD` | PostgreSQL com PostGIS e `pg_trgm` |
 | `APP_PUBLIC_BASE_URL` | URL pública da API |
+| `APP_MOBILE_LINK_BASE_URL` | Opcional: base dos links que abrem o app do celular nos e-mails (padrão `findparty://`; vazio = só o link web) |
 | `APP_WEB_BASE_URL` | URL do app web; base dos links enviados por e-mail (`/verify-email`, `/reset-password`, `/confirm-email`, com `?token=`) |
 | `APP_CORS_ORIGINS` | origens permitidas, separadas por vírgula |
 | `APP_MAIL_FROM` | remetente dos e-mails |

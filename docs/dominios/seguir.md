@@ -23,7 +23,7 @@ aceito vira linha em `follows` e sai de `follow_requests`. Inserts com `ON CONFL
 |---|---|---|---|
 | PUT | `/users/{username}/follow` | Auth | 200 `{status}`: FOLLOWING (conta aberta) ou REQUESTED (privada); 400 `cannot-follow-self`; 404 |
 | DELETE | `/users/{username}/follow` | Auth | 204; também cancela o pedido pendente |
-| GET | `/users/{username}/followers` · `/following` | Pub | Page de `UserSummary` com `followedByMe`; 403 `private-account`; 404 |
+| GET | `/users/{username}/followers` · `/following` | Pub | Page de `UserSummary` com `followedByMe` e `followStatus`; 403 `private-account`; 404 |
 | GET | `/users/me/follow-requests` | Auth | Pedidos recebidos, mais antigos primeiro |
 | POST | `/users/me/follow-requests/{username}/accept` | Auth | 204; 404 sem pedido; 409 `account-not-active` |
 | DELETE | `/users/me/follow-requests/{username}` | Auth | 204, recusa idempotente |
@@ -42,8 +42,8 @@ aceito vira linha em `follows` e sai de `follow_requests`. Inserts com `ON CONFL
 - **Bloqueio:** entre duas pessoas que se bloquearam, uma não existe para a outra. Seguir, deixar de seguir,
   aceitar, recusar e remover seguidor respondem 404, nos dois sentidos. Nas listas de seguidores e seguindo,
   quem tem bloqueio com quem está vendo não aparece. O bloqueio desfaz follows e pedidos ([bloqueio.md](bloqueio.md)).
-- `followedByMe` é preenchido com uma consulta por página (`withFollowedByMe`, usado também na lista de
-  participantes).
+- `followedByMe` e `followStatus` (que distingue o pedido pendente, REQUESTED) são preenchidos com duas consultas por
+  página (`UserService.withFollowStatus`, usado também na busca de pessoas e na lista de participantes).
 
 ## Eventos publicados
 

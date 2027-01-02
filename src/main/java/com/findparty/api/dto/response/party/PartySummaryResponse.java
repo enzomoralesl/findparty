@@ -10,11 +10,12 @@ import com.findparty.api.model.party.PartyStatus;
 import com.findparty.api.model.party.PriceType;
 import org.jspecify.annotations.Nullable;
 
-/** Card de festa em listas e buscas. {@code distanceKm} só vem quando a busca tem coordenada. */
+/** Card de festa em listas e buscas. {@code timezone}: fuso da festa, no qual as datas devem ser mostradas. {@code distanceKm} só vem quando a busca tem coordenada. */
 public record PartySummaryResponse(UUID id,
                                    String title,
                                    Instant startsAt,
                                    Instant endsAt,
+                                   String timezone,
                                    String venueName,
                                    String city,
                                    double latitude,

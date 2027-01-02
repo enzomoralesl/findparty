@@ -1,6 +1,7 @@
 package com.findparty.api.mapper;
 
 import com.findparty.api.dto.response.feed.ActivityResponse;
+import com.findparty.api.dto.response.user.FollowStatus;
 import com.findparty.api.model.feed.Activity;
 import org.springframework.stereotype.Component;
 
@@ -16,7 +17,7 @@ public class ActivityMapper {
     }
 
     public ActivityResponse toResponse(Activity a) {
-        return new ActivityResponse(a.getType(), userMapper.toSummary(a.getActor(), Boolean.TRUE),
+        return new ActivityResponse(a.getType(), userMapper.toSummary(a.getActor(), FollowStatus.FOLLOWING),
                 partyMapper.toSummary(a.getParty()), a.getCreatedAt());
     }
 }

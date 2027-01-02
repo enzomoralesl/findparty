@@ -163,6 +163,7 @@ Um organizador pode pedir para assumir uma festa importada. Se um ADMIN aprovar,
 ### Denúncias e moderação
 - Qualquer usuário denuncia festa, comentário, post ou avaliação, uma vez por conteúdo, e não pode denunciar o próprio.
 - Comentários e posts com 5 denúncias abertas (configurável) ficam ocultos até a decisão. Só contam denúncias de contas com pelo menos 7 dias, para um grupo de contas novas não derrubar conteúdo. Festas e avaliações nunca são ocultadas automaticamente.
+- A fila mostra o conteúdo denunciado (texto, autor, imagens, festa), inclusive o que já está oculto.
 - A decisão do ADMIN vale para todas as denúncias abertas daquele conteúdo: remover (o comentário, o post ou a avaliação; a festa é retirada do ar, status `REMOVIDA`) ou descartar (o que restaura o que estava oculto, inclusive contadores e feed).
 - Banir um usuário suspende as festas futuras dele; remover a conta as cancela. Nos dois casos quem ia é avisado.
 - **Trilha de auditoria:** toda ação de moderação (quem, o quê, em qual alvo) fica em `GET /admin/audit-log`.
@@ -226,7 +227,7 @@ Prefixo `/api/v1`. Documentação interativa em `/swagger-ui.html`; um roteiro d
 | `VenueController` | `/venues` (busca e cadastro), `/venues/{venueId}`, `/venues/{venueId}/parties`, `/venues/{venueId}/follow` |
 | `PartyInteractionController` | `/parties/{id}/like`, `/parties/{id}/favorite`, `/parties/{id}/attendance`, `/parties/{id}/attendees` |
 | `RatingController` | `/parties/{id}/ratings`, `/parties/{id}/ratings/me`, `/parties/{id}/ratings/{ratingId}/reply` |
-| `PostController`, `CommentController` | `/parties/{id}/posts`, `/posts/{postId}`, `/parties/{id}/comments`, `/posts/{postId}/comments`, `/comments/{commentId}`, `/comments/{commentId}/replies` |
+| `PostController`, `CommentController` | `/parties/{id}/posts`, `/posts/{postId}`, `/parties/{id}/comments`, `/posts/{postId}/comments`, `/comments/{commentId}` (abre uma conversa pelo id), `/comments/{commentId}/replies` |
 | `UploadController` | `/uploads/presign` |
 | `ReportController` | `/reports` |
 | `AdminUserController`, `AdminSyncController`, `AdminReportController`, `AdminPartyClaimController`, `AdminAuditController` | `/admin/users`, `/admin/organizer-requests`, `/admin/ratings`, `/admin/sync-runs`, `/admin/reports`, `/admin/party-claims`, `/admin/audit-log` |
@@ -282,8 +283,8 @@ Todos são idempotentes; a importação tem trava no banco. Com `spring.threads.
 | Integração (`*IntegrationTest`) | Banco real com PostGIS: migrations, SQL nativo, busca por raio, fluxo de login, festa removida e adiada, um teste por regra das políticas (bloqueio e menções, rebaixamento, banimento, exclusão, festa removida, resposta desatualizada, lembrete, classificação etária, conta privada), importação sem duplicar, rate limit | **Sim** |
 
 Validação feita em 29/12/2026 com JDK 25, Maven 3.10.0 e Docker:
-- Os **510 testes que não dependem de Docker passam** (234 são os casos da matriz).
-- Os **23 testes de integração** passam contra um PostGIS real.
+- Os **517 testes que não dependem de Docker passam** (234 são os casos da matriz).
+- Os **30 testes de integração** passam contra um PostGIS real.
 - A aplicação subiu com banco real e foi usada pelo app mobile. Ficam sem validação: a imagem do `Dockerfile`, o envio real de e-mail e as chamadas reais à Ticketmaster e ao S3.
 
 Problemas encontrados e corrigidos nas validações:

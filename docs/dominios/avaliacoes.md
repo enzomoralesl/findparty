@@ -35,6 +35,8 @@ festa guarda `rating_sum` e `rating_count`; a média é calculada em código.
   `attendance-required`). Erros 422: `party-did-not-happen`, `party-not-ended`, `rating-window-closed`.
 - **O organizador não avalia a própria festa** (403 `own-party`), mesmo rebaixado.
 - **Quem foi bloqueado pelo organizador avalia normalmente**, e a nota conta: o bloqueio não esconde críticas.
+- A avaliação de quem está vendo (nota e texto) vem em `viewer` no detalhe da festa, para editar sem procurá-la na
+  lista.
 - Upsert por `(user, party)`: criar soma `score` e 1; editar soma só a diferença da nota.
 - **Média sem banidos:** só avaliações de contas ativas entram em `rating_sum`/`rating_count`. Banir, reativar
   e excluir recalculam as médias (`recomputeRatings`). Remover a avaliação de uma conta banida não desconta de
