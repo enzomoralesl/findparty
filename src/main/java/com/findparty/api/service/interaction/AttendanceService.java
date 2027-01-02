@@ -5,20 +5,23 @@ import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.Collection;
+import java.util.EnumSet;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import com.findparty.api.config.AppProperties;
 import com.findparty.api.dto.response.common.PageResponse;
 import com.findparty.api.dto.response.party.AttendanceResponse;
 import com.findparty.api.dto.response.user.UserSummary;
+import com.findparty.api.exception.BadRequestException;
 import com.findparty.api.exception.BusinessRuleException;
 import com.findparty.api.exception.ConflictException;
 import com.findparty.api.mapper.PartyMapper;
 import com.findparty.api.model.interaction.Attendance;
 import com.findparty.api.model.interaction.AttendanceStatus;
 import com.findparty.api.model.party.Party;
-import com.findparty.api.model.party.PartyStatus;
 import com.findparty.api.model.user.User;
 import com.findparty.api.repository.interaction.AttendanceRepository;
 import com.findparty.api.repository.party.PartyRepository;
@@ -26,15 +29,13 @@ import com.findparty.api.repository.rating.RatingRepository;
 import com.findparty.api.security.AuthenticatedUser;
 import com.findparty.api.security.OrganizerPolicy;
 import com.findparty.api.service.event.DomainEvent;
-import com.findparty.api.service.follow.FollowService;
 import com.findparty.api.service.party.PartyLookup;
 import com.findparty.api.service.user.CurrentUserService;
+import com.findparty.api.service.user.UserService;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -62,14 +63,14 @@ public class AttendanceService {
     private final OrganizerPolicy organizers;
     private final CurrentUserService currentUser;
     private final PartyMapper partyMapper;
-    private final FollowService followService;
+    private final UserService userService;
     private final ApplicationEventPublisher events;
     private final AppProperties props;
     private final Clock clock;
 
     public AttendanceService(AttendanceRepository attendances, PartyRepository parties, RatingRepository ratings,
                              PartyLookup lookup, OrganizerPolicy organizers, CurrentUserService currentUser,
-                             PartyMapper partyMapper, FollowService followService, ApplicationEventPublisher events,
+                             PartyMapper partyMapper, UserService userService, ApplicationEventPublisher events,
                              AppProperties props, Clock clock) {
         this.attendances = attendances;
         this.parties = parties;
@@ -78,7 +79,7 @@ public class AttendanceService {
         this.organizers = organizers;
         this.currentUser = currentUser;
         this.partyMapper = partyMapper;
-        this.followService = followService;
+        this.userService = userService;
         this.events = events;
         this.props = props;
         this.clock = clock;
@@ -99,9 +100,7 @@ public class AttendanceService {
     }
 
     private Attendance markGoing(User me, Party party, Optional<Attendance> existing, Instant now) {
-        boolean open = party.getStatus() == PartyStatus.ADIADA
-                || (party.getStatus() == PartyStatus.PUBLICADA && !party.hasEnded(now));
-        if (!open) {
+        if (!party.acceptsGoing(now)) {
             throw new BusinessRuleException("cannot-mark-going", "Só dá para marcar \"vou\" em festas que ainda vão acontecer");
         }
         if (existing.isPresent()) {
@@ -190,15 +189,21 @@ public class AttendanceService {
         }
     }
 
+    /**
+     * {@code when}: upcoming (ainda não terminaram, mais as adiadas; a mais próxima primeiro), past (já
+     * terminaram; a mais recente primeiro) ou all (padrão, pela data em que a presença foi marcada).
+     */
     @Transactional(readOnly = true)
     public PageResponse<AttendanceResponse> mine(AuthenticatedUser principal, @Nullable AttendanceStatus status,
-                                                 Pageable pageable) {
+                                                 @Nullable String when, Pageable pageable) {
         User me = currentUser.require(principal);
-        Pageable page = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
-                Sort.by(Sort.Direction.DESC, "createdAt"));
-        Page<Attendance> result = status == null
-                ? attendances.findByUserId(me.getId(), page)
-                : attendances.findByUserIdAndStatus(me.getId(), status, page);
+        Collection<AttendanceStatus> statuses = status == null ? EnumSet.allOf(AttendanceStatus.class) : Set.of(status);
+        Page<Attendance> result = switch (when == null ? "all" : when) {
+            case "upcoming" -> attendances.findUpcoming(me.getId(), statuses, clock.instant(), pageable);
+            case "past" -> attendances.findPast(me.getId(), statuses, clock.instant(), pageable);
+            case "all" -> attendances.findAllForUser(me.getId(), statuses, pageable);
+            default -> throw new BadRequestException("invalid-filter", "when aceita: upcoming, past, all");
+        };
         return PageResponse.of(result, this::toResponse);
     }
 
@@ -212,7 +217,7 @@ public class AttendanceService {
         User me = currentUser.require(principal);
         Party party = lookup.requirePublic(partyId);
         boolean seesAll = organizers.seesAllAttendees(me, party);
-        return followService.withFollowedByMe(
+        return userService.withFollowStatus(
                 attendances.findVisibleAttendees(party.getId(), status, me.getId(), seesAll, pageable), me);
     }
 

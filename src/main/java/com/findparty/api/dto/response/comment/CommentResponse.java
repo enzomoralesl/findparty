@@ -13,9 +13,12 @@ import org.jspecify.annotations.Nullable;
  * (as respostas continuam visíveis). {@code replies} traz as primeiras respostas nas listagens de topo.
  * {@code hiddenByBlock}: quem está vendo bloqueou o autor; o cliente mostra o item recolhido, como "conteúdo
  * de usuário bloqueado", e o expande a pedido. {@code mentions}: as menções válidas do texto (ver
- * {@link MentionResponse}); vazia em comentário removido.
+ * {@link MentionResponse}); vazia em comentário removido. {@code partyId}: a festa da conversa; {@code postId} só
+ * vem em comentário de post.
  */
 public record CommentResponse(UUID id,
+                              UUID partyId,
+                              @Nullable UUID postId,
                               @Nullable UserSummary author,
                               String text,
                               List<MentionResponse> mentions,

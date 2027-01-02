@@ -54,10 +54,15 @@ public record AppProperties(
                        @DefaultValue("24h") Duration emailChangeTtl) {
     }
 
-    /** {@code mode}: "log" (escreve o e-mail no log, para dev) ou "smtp" (envia por {@code spring.mail.*}). */
+    /**
+     * {@code mode}: "log" (escreve o e-mail no log, para dev) ou "smtp" (envia por {@code spring.mail.*}).
+     * {@code linkBaseUrl}: app web. {@code appLinkBaseUrl}: base dos links que abrem o app do celular; vazio deixa
+     * os e-mails só com o link do app web.
+     */
     public record Mail(@DefaultValue("log") String mode,
                        @DefaultValue("no-reply@findparty.local") String from,
-                       @DefaultValue("http://localhost:3000") String linkBaseUrl) {
+                       @DefaultValue("http://localhost:3000") String linkBaseUrl,
+                       @DefaultValue("findparty://") String appLinkBaseUrl) {
     }
 
     public record Cors(@DefaultValue List<String> allowedOrigins) {

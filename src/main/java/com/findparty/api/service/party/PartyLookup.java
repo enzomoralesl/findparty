@@ -1,5 +1,7 @@
 package com.findparty.api.service.party;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.UUID;
 
 import com.findparty.api.exception.GoneException;
@@ -52,6 +54,11 @@ public class PartyLookup {
     /** Sem checagem de visibilidade: quem chama confere a permissão em seguida (OrganizerPolicy). */
     public Party requireAny(UUID publicId) {
         return parties.findByPublicId(publicId).orElseThrow(PartyLookup::notFound);
+    }
+
+    /** Várias festas de uma vez, sem checagem de visibilidade (fila de moderação). */
+    public List<Party> findAll(Collection<UUID> publicIds) {
+        return parties.findByPublicIdIn(publicIds);
     }
 
     private static RuntimeException hidden(Party party) {

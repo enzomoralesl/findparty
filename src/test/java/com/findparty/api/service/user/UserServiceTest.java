@@ -224,7 +224,7 @@ class UserServiceTest {
         assertThatThrownBy(() -> service.publicProfile("alvo", null)).isInstanceOf(NotFoundException.class);
 
         service.publicProfile("alvo", principal(admin));
-        verify(mapper).toPublicProfile(eq(target), any(), eq(FollowStatus.NONE));
+        verify(mapper).toPublicProfile(eq(target), any(), eq(FollowStatus.NONE), eq(false));
     }
 
     @Test
@@ -237,7 +237,7 @@ class UserServiceTest {
 
         service.publicProfile("alvo", null);
         service.publicProfile("alvo", principal(admin));
-        verify(mapper, times(2)).toPublicProfile(eq(target), any(), any());
+        verify(mapper, times(2)).toPublicProfile(eq(target), any(), any(), any());
     }
 
     @Test
@@ -266,7 +266,19 @@ class UserServiceTest {
 
         service.publicProfile("alvo", principal(me));
 
-        verify(mapper).toPublicProfile(eq(target), any(), eq(FollowStatus.REQUESTED));
+        verify(mapper).toPublicProfile(eq(target), any(), eq(FollowStatus.REQUESTED), eq(false));
+    }
+
+    @Test
+    void listsTellPendingRequestsApartFromFollowing() {
+        User other = user(6, "outra", Role.USER);
+        when(follows.findFolloweeIdsAmong(eq(1L), any())).thenReturn(java.util.Set.of(6L));
+        when(followRequests.findTargetIdsAmong(eq(1L), any())).thenReturn(java.util.Set.of(5L));
+
+        service.withFollowStatus(new org.springframework.data.domain.PageImpl<>(java.util.List.of(target, other)), me);
+
+        verify(mapper).toSummary(target, FollowStatus.REQUESTED);
+        verify(mapper).toSummary(other, FollowStatus.FOLLOWING);
     }
 
     @Test

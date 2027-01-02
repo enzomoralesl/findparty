@@ -27,7 +27,7 @@ trigramas em nome e username) e `organizer_requests` (uma PENDING por usuário).
 | GET | `/users/me/export` | Auth | `UserDataExport` |
 | DELETE | `/users/me` | Auth | Exige a senha no body |
 | GET | `/users/me/favorites`, `/attendances`, `/parties`, `/blocks`, `/venues` | Auth | Listas pessoais (cada uma descrita no seu domínio) |
-| GET | `/users/{username}` | Pub | `PublicProfileResponse` com contadores e `followStatus` |
+| GET | `/users/{username}` | Pub | `PublicProfileResponse` com contadores, `followStatus` e `followsMe` |
 | GET | `/users/{username}/parties`, `/ratings`, `/posts` | Pub | Ver [festas.md](festas.md), [avaliacoes.md](avaliacoes.md), [posts.md](posts.md) |
 | POST | `/organizer-requests` | Auth (USER) | 201; 409 `already-organizer`/`request-pending`; 422 `retry-too-soon` |
 | GET | `/organizer-requests/me` | Auth | Última solicitação; 404 se não houver |
@@ -60,7 +60,7 @@ trigramas em nome e username) e `organizer_requests` (uma PENDING por usuário).
 **Perfil público e busca**
 - Perfil: 404 para conta excluída, para conta banida (exceto ADMIN) e entre duas pessoas que se bloquearam, nos
   dois sentidos. Contadores (seguidores, seguindo, favoritos, avaliações) são `count(*)`. `followStatus`
-  (NONE, REQUESTED, FOLLOWING) só para quem está logado.
+  (NONE, REQUESTED, FOLLOWING) e `followsMe` (essa pessoa me segue) só para quem está logado.
 - Busca de pessoas: só contas ativas; esconde quem tem bloqueio com quem busca, nos dois sentidos; mostra
   contas privadas.
 

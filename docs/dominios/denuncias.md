@@ -22,7 +22,7 @@ organizador).
 | Método | Rota | Acesso | Resultado |
 |---|---|---|---|
 | POST | `/reports` | Auth | 201; 400 `cannot-report-own`; 403 `email-not-verified`; 404 alvo invisível; 409 `already-reported` |
-| GET | `/admin/reports?status=&targetType=` | Adm | Fila, padrão OPEN |
+| GET | `/admin/reports?status=&targetType=` | Adm | Fila, padrão OPEN; cada item traz `content` |
 | PATCH | `/admin/reports/{id}` | Adm | 200; 409 `already-decided` |
 
 ## Regras de negócio
@@ -40,6 +40,11 @@ organizador).
   decisão; contadores e feed são ajustados como numa remoção.
 - Festas e avaliações nunca são ocultadas automaticamente: um grupo poderia derrubar a festa de um concorrente,
   e um organizador poderia esconder críticas.
+
+**Conteúdo na fila**
+- `content{author, text, imageUrls, partyId, partyTitle, postId, score, visible}` traz o que foi denunciado, mesmo
+  oculto ou removido (`visible: false`), porque as rotas públicas desse conteúdo respondem 404. É nulo quando ele já
+  não existe (avaliação removida). Só na visão do ADMIN; quem denunciou não o recebe.
 
 **Decisão**
 - Fecha todas as denúncias abertas do alvo com o mesmo status, nota e responsável.

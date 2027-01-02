@@ -56,7 +56,13 @@ public record PartyResponse(UUID id,
                         @Nullable Double ratingAverage, int ratingCount) {
     }
 
+    /**
+     * {@code myRating} e {@code myRatingText}: a avaliação de quem está vendo. {@code canMarkGoing},
+     * {@code canMarkAttended} e {@code canRate}: o que o estado e os prazos da festa permitem agora, para o
+     * cliente não repetir as regras; a ação ainda pode ser recusada por regras da conta (idade, conta nova).
+     */
     public record ViewerState(boolean liked, boolean favorited, @Nullable AttendanceStatus attendance,
-                              @Nullable Integer myRating, boolean canEdit) {
+                              @Nullable Integer myRating, @Nullable String myRatingText, boolean canEdit,
+                              boolean canMarkGoing, boolean canMarkAttended, boolean canRate) {
     }
 }

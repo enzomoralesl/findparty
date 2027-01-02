@@ -19,7 +19,7 @@ import com.findparty.api.repository.party.PartyRepository;
 import com.findparty.api.repository.rating.RatingRepository;
 import com.findparty.api.security.AuthenticatedUser;
 import com.findparty.api.security.OrganizerPolicy;
-import com.findparty.api.service.follow.FollowService;
+import com.findparty.api.service.user.UserService;
 import com.findparty.api.service.party.PartyLookup;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -52,7 +52,7 @@ class AttendanceServiceTest {
     @Mock RatingRepository ratings;
     @Mock PartyLookup lookup;
     @Mock PartyMapper partyMapper;
-    @Mock FollowService followService;
+    @Mock UserService userService;
     @Mock ApplicationEventPublisher events;
 
     AttendanceService service;
@@ -67,7 +67,7 @@ class AttendanceServiceTest {
         principal = principal(me);
         organizer = user(2, "org", Role.ORGANIZER);
         service = new AttendanceService(attendances, parties, ratings, lookup, new OrganizerPolicy(),
-                currentUser(me), partyMapper, followService, events, props(), fixedClock());
+                currentUser(me), partyMapper, userService, events, props(), fixedClock());
     }
 
     @Test
@@ -113,7 +113,7 @@ class AttendanceServiceTest {
     @Test
     void underageUserCannotMarkGoingOnAdultPartyWhenSignupAllowsMinors() {
         service = new AttendanceService(attendances, parties, ratings, lookup, new OrganizerPolicy(),
-                currentUser(me), partyMapper, followService, events, props(16), fixedClock());
+                currentUser(me), partyMapper, userService, events, props(16), fixedClock());
         Party future = party(10, organizer, NOW.plus(Duration.ofDays(1)), Duration.ofHours(5));
         future.setAgeRating(AgeRating.DEZOITO);
         me.setBirthDate(LocalDate.of(2010, 1, 1)); // 16 anos na data da festa: conta válida com min-age 16

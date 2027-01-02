@@ -96,8 +96,9 @@ public class MeController {
     @Operation(summary = "Festas em que marquei \"vou\" ou \"fui\"")
     public PageResponse<AttendanceResponse> attendances(@CurrentUser AuthenticatedUser me,
                                                         @RequestParam(required = false) @Nullable AttendanceStatus status,
+                                                        @RequestParam(required = false) @Nullable String when,
                                                         @ParameterObject @Valid @ModelAttribute PageQuery page) {
-        return attendanceService.mine(me, status, page.toPageable());
+        return attendanceService.mine(me, status, when, page.toPageable());
     }
 
     @GetMapping("/parties")

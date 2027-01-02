@@ -21,7 +21,9 @@ Envio dos e-mails de conta. Não há e-mail de notificação.
 | Conta bloqueada temporariamente | 5 senhas erradas seguidas no login | — |
 
 Os links apontam para o app web (`app.mail.link-base-url`, `APP_WEB_BASE_URL` em prod), que lê o token e
-chama o endpoint da API.
+chama o endpoint da API. Cada e-mail traz também o link que abre o app do celular (`app.mail.app-link-base-url`,
+`APP_MOBILE_LINK_BASE_URL` em prod, padrão `findparty://`) e o código solto, para colar no app quando o programa de
+e-mail não abre esse tipo de link. Com a propriedade vazia, só vai o link do app web.
 
 ## Regras
 
@@ -33,4 +35,4 @@ chama o endpoint da API.
 
 ## Testes
 
-Coberto indiretamente pelos testes de `AccountService` e `AuthService`. O envio real por SMTP nunca foi validado.
+`AccountMailerTest` (link web, link do app e código); o resto é coberto indiretamente pelos testes de `AccountService` e `AuthService`. O envio real por SMTP nunca foi validado.

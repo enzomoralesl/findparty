@@ -1,5 +1,7 @@
 package com.findparty.api.repository.post;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -21,6 +23,9 @@ public interface PostRepository extends JpaRepository<Post, Long> {
     /** Inclui posts removidos ou ocultos (usado pela moderação). */
     @EntityGraph(attributePaths = {"author", "party", "party.organizer"})
     Optional<Post> findByPublicId(UUID publicId);
+
+    @EntityGraph(attributePaths = {"author", "party"})
+    List<Post> findByPublicIdIn(Collection<UUID> publicIds);
 
     /**
      * Posts de uma festa, conforme a {@code ContentVisibilityPolicy}: autor banido só com {@code seesBanned}

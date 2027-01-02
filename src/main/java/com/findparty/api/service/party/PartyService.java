@@ -34,6 +34,7 @@ import com.findparty.api.exception.NotFoundException;
 import com.findparty.api.mapper.PartyMapper;
 import com.findparty.api.model.audit.ModerationActionType;
 import com.findparty.api.model.interaction.Attendance;
+import com.findparty.api.model.interaction.AttendanceStatus;
 import com.findparty.api.model.party.AgeRating;
 import com.findparty.api.model.party.Genre;
 import com.findparty.api.model.party.Party;
@@ -190,7 +191,7 @@ public class PartyService {
         }
         if (status == PartyStatus.ADIADA && (req.startsAt() != null || req.endsAt() != null)) {
             throw new ConflictException("party-postponed",
-                    "A festa está adiada; use POST /parties/{id}/reschedule para dar a nova data");
+                    "A festa está adiada: remarque-a para dar a nova data");
         }
         Instant oldStart = party.getStartsAt();
         Instant oldEnd = party.getEndsAt();
@@ -214,7 +215,10 @@ public class PartyService {
                     : (req.priceMin() != null || req.priceMax() != null) ? PriceType.PAID : party.getPriceType();
             BigDecimal min = req.priceMin();
             BigDecimal max = req.priceMax();
-            if (type == PriceType.PAID) {
+            // pricing PAID com valor descreve o preço inteiro (o valor que falta é apagado); só um valor, sem
+            // pricing, muda esse valor e mantém o outro
+            boolean replacesBoth = req.pricing() == PriceType.PAID && (min != null || max != null);
+            if (type == PriceType.PAID && !replacesBoth) {
                 min = min != null ? min : party.getPriceMin();
                 max = max != null ? max : party.getPriceMax();
             }
@@ -465,12 +469,20 @@ public class PartyService {
     private PartyResponse.ViewerState viewerState(Party party, User viewer) {
         Long uid = viewer.getId();
         Long pid = party.getId();
+        Instant now = clock.instant();
+        AttendanceStatus attendance = attendances.findByUserIdAndPartyId(uid, pid).map(Attendance::getStatus).orElse(null);
+        Rating rating = ratings.findByUserIdAndPartyId(uid, pid).orElse(null);
+        boolean attended = attendance == AttendanceStatus.ATTENDED;
         return new PartyResponse.ViewerState(
                 likes.existsByUserIdAndPartyId(uid, pid),
                 favorites.existsByUserIdAndPartyId(uid, pid),
-                attendances.findByUserIdAndPartyId(uid, pid).map(Attendance::getStatus).orElse(null),
-                ratings.findByUserIdAndPartyId(uid, pid).map(Rating::getScore).orElse(null),
-                organizers.canManageParty(viewer, party));
+                attendance,
+                rating == null ? null : rating.getScore(),
+                rating == null ? null : rating.getText(),
+                organizers.canManageParty(viewer, party),
+                !attended && party.acceptsGoing(now),
+                !attended && party.isWithinWindowAfterEnd(now, props.attendance().attendedWindow()),
+                attended && !party.isOwnedBy(uid) && party.isWithinWindowAfterEnd(now, props.rating().window()));
     }
 
     private void updatePlace(Party party, PartyUpdateRequest req) {
@@ -559,7 +571,7 @@ public class PartyService {
         Set<String> wanted = new HashSet<>(slugs);
         List<Genre> found = genres.findBySlugIn(wanted);
         if (found.size() != wanted.size()) {
-            throw new BadRequestException("invalid-genre", "Gênero inexistente; consulte GET /genres");
+            throw new BadRequestException("invalid-genre", "Gênero inexistente");
         }
         return new LinkedHashSet<>(found);
     }

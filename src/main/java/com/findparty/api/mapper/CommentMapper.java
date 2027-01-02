@@ -28,6 +28,8 @@ public class CommentMapper {
                                       List<MentionResponse> mentions) {
         boolean deleted = c.isDeleted();
         return new CommentResponse(c.getPublicId(),
+                c.targetParty().getPublicId(),
+                c.getPost() == null ? null : c.getPost().getPublicId(),
                 deleted ? null : userMapper.toSummary(c.getAuthor()),
                 deleted ? REMOVED_TEXT : c.getText(),
                 deleted ? List.of() : mentions,

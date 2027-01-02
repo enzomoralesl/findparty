@@ -251,7 +251,7 @@ Paginação: `?page=0&size=20` (máximo 100, sem `sort` livre), resposta `PageRe
 | GET | /users/me/export | Auth | UserDataExport: os dados pessoais do usuário (LGPD) | 200 |
 | DELETE | /users/me | Auth | soft delete; exige a senha no body; o que é cancelado e removido está na seção 5.1, item 5 | 204, 400 |
 | GET | /users/me/favorites?when=upcoming\|past\|all | Auth | favoritos são privados | 200 |
-| GET | /users/me/attendances?status= | Auth | | 200 |
+| GET | /users/me/attendances?status=&when=upcoming\|past\|all | Auth | padrão `all`; festa adiada conta como futura | 200, 400 |
 | GET | /users/me/parties | Auth | festas que organizo, inclusive rascunhos | 200 |
 | GET | /users/me/blocks | Auth | usuários que bloqueei | 200 |
 | GET | /users/me/venues | Auth | locais que sigo | 200 |
@@ -259,7 +259,7 @@ Paginação: `?page=0&size=20` (máximo 100, sem `sort` livre), resposta `PageRe
 | POST | /users/me/follow-requests/{username}/accept | Auth | as duas contas precisam estar ativas | 204, 404, 409 (`account-not-active`) |
 | DELETE | /users/me/follow-requests/{username} | Auth | recusa (idempotente); quem pediu não é avisado | 204, 404 |
 | DELETE | /users/me/followers/{username} | Auth | remove um seguidor (idempotente) | 204, 404 |
-| GET | /users/{username} | Pub | PublicProfileResponse com contadores, `privateAccount`, `followedByMe` e `followStatus` (NONE, REQUESTED, FOLLOWING); conta banida → 404 (exceto para ADMIN); entre duas pessoas que se bloquearam, 404 nos dois sentidos | 200, 404 |
+| GET | /users/{username} | Pub | PublicProfileResponse com contadores, `privateAccount`, `followedByMe`, `followStatus` (NONE, REQUESTED, FOLLOWING) e `followsMe`; conta banida → 404 (exceto para ADMIN); entre duas pessoas que se bloquearam, 404 nos dois sentidos | 200, 404 |
 | GET | /users/{username}/parties?when=upcoming\|past | Pub | festas públicas do organizador; mesma regra do perfil (conta banida ou excluída, ou bloqueio em qualquer sentido → 404) | 200, 400, 404 |
 | GET | /users/{username}/ratings · /posts | Pub | paginados; conta privada só para seguidores aprovados | 200, 403 (`private-account`), 404 |
 | POST | /organizer-requests | Auth (USER) | OrganizerRequestCreate | 201, 409, 422 |
@@ -270,7 +270,7 @@ Paginação: `?page=0&size=20` (máximo 100, sem `sort` livre), resposta `PageRe
 |---|---|---|---|---|
 | PUT | /users/{username}/follow | Auth | idempotente; FollowResponse{status}: `FOLLOWING` em conta aberta, `REQUESTED` em conta privada | 200, 400 (seguir a si mesmo), 404 (inclusive quem tem bloqueio comigo, em qualquer sentido) |
 | DELETE | /users/{username}/follow | Auth | idempotente; também cancela um pedido pendente | 204, 404 |
-| GET | /users/{username}/followers · /following | Pub | Page de UserSummary com `followedByMe` e `privateAccount`; conta privada só para seguidores aprovados; quem tem bloqueio comigo não aparece nas listas | 200, 403, 404 |
+| GET | /users/{username}/followers · /following | Pub | Page de UserSummary com `followedByMe`, `followStatus` e `privateAccount`; conta privada só para seguidores aprovados; quem tem bloqueio comigo não aparece nas listas | 200, 403, 404 |
 | PUT / DELETE | /users/{username}/block | Auth (USER) | idempotentes; só entre usuários comuns; bloquear desfaz follows e pedidos para seguir nos dois sentidos | 204, 400 (bloquear a si mesmo), 403 (`block-not-allowed`: organizador ou ADMIN, de qualquer lado), 404 |
 | GET | /feed?cursor=&size= | Auth | FeedResponse; `size` padrão 20, máximo 50; primeira página vazia traz `suggestions` | 200, 400 (cursor inválido) |
 | GET | /notifications?unread= | Auth | Page de NotificationResponse{id, type, actor?, partyId?, partyTitle?, partyStartsAt?, targetId?, createdAt, read}; `partyId` vem nulo quando a festa não pode mais ser aberta | 200 |
@@ -283,10 +283,10 @@ Paginação: `?page=0&size=20` (máximo 100, sem `sort` livre), resposta `PageRe
 | GET | /parties | Pub | filtros `city, from, to, lat, lng, radiusKm (máx. 100, padrão 25), minLat, minLng, maxLat, maxLng, genres, priceMax, free, ageRating, q, organizer, venueId`; `sort=date\|popularity\|rating\|distance`; só PUBLICADA; sem `from`, só futuras ou em andamento | 200, 400, 404 |
 | GET | /parties/today · /this-weekend | Pub | exigem `city`, `lat`/`lng` ou a área do mapa; a janela é calculada no fuso de cada festa | 200, 400 |
 | GET | /parties/trending | Pub | | 200 |
-| GET | /parties/{id} | Pub | PartyResponse; com login traz `viewer{liked, favorited, attendance, myRating, canEdit}`; rascunho só para dono e ADMIN (404 para os demais); festa REMOVIDA só para dono e ADMIN (**410** `party-removed` para os demais, sem o motivo); CANCELADA e SUSPENSA continuam acessíveis com o status visível; organizador banido ou excluído, ou com bloqueio com quem está vendo (em qualquer sentido), vem como `organizer: null` | 200, 404, 410 |
+| GET | /parties/{id} | Pub | PartyResponse; com login traz `viewer{liked, favorited, attendance, myRating, myRatingText, canEdit, canMarkGoing, canMarkAttended, canRate}`; rascunho só para dono e ADMIN (404 para os demais); festa REMOVIDA só para dono e ADMIN (**410** `party-removed` para os demais, sem o motivo); CANCELADA e SUSPENSA continuam acessíveis com o status visível; organizador banido ou excluído, ou com bloqueio com quem está vendo (em qualquer sentido), vem como `organizer: null` | 200, 404, 410 |
 | GET | /parties/{id}/series | Pub | datas da mesma série | 200, 404 |
 | POST | /parties | Org | PartyCreateRequest (`venueId` **ou** `venueName`+`city`+`latitude`+`longitude`; `pricing` obrigatório; `lineup`; `publish` opcional) | 201 + Location, 400, 403 |
-| PATCH | /parties/{id} | Dono/Adm | importada sem organizador: só ADMIN; `pricing: UNKNOWN` ou `FREE` apaga os valores; mudar a data avisa quem ia (PARTY_RESCHEDULED) | 200, 400, 403, 409 |
+| PATCH | /parties/{id} | Dono/Adm | importada sem organizador: só ADMIN; `pricing: UNKNOWN` ou `FREE` apaga os valores; `PAID` com um valor substitui os dois; `ticketUrl` vazio apaga o link; mudar a data avisa quem ia (PARTY_RESCHEDULED) | 200, 400, 403, 409 |
 | POST | /parties/{id}/publish | Dono/Adm | | 200, 403, 409, 422 |
 | POST | /parties/{id}/postpone | Dono/Adm | PostponePartyRequest{reason?}; body opcional | 200, 403, 409 |
 | POST | /parties/{id}/reschedule | Dono/Adm | ReschedulePartyRequest{startsAt, endsAt}; só para festa ADIADA | 200, 400, 403, 409 |
@@ -303,7 +303,7 @@ Paginação: `?page=0&size=20` (máximo 100, sem `sort` livre), resposta `PageRe
 |---|---|---|---|---|
 | GET | /venues?q=&city= | Pub | os mais seguidos primeiro | 200 |
 | POST | /venues | Org | VenueRequest{name, address?, city, latitude, longitude, description?, imageKey?} | 201 + Location, 400, 403 |
-| GET | /venues/{venueId} | Pub | VenueResponse com `followerCount` e `followedByMe` | 200, 404 |
+| GET | /venues/{venueId} | Pub | VenueResponse com `followerCount`, `followedByMe` e `canEdit` | 200, 404 |
 | PATCH | /venues/{venueId} | quem cadastrou (ainda ORGANIZER)/Adm | local importado: só ADMIN | 200, 400, 403 |
 | GET | /venues/{venueId}/parties?when=upcoming\|past | Pub | | 200, 400 |
 | PUT / DELETE | /venues/{venueId}/follow | Auth | idempotentes | 204, 404 |
@@ -323,6 +323,7 @@ Paginação: `?page=0&size=20` (máximo 100, sem `sort` livre), resposta `PageRe
 | GET / POST | /parties/{id}/posts | Pub / Auth | PostRequest{text ≤ 2000, imageKeys ≤ 4}; PostResponse traz `mentions` (seção 5.2, MentionService); posts de conta privada só para seguidores, para quem modera a festa e ADMIN; os de quem eu bloqueei vêm com `hiddenByBlock: true` | 200 / 201, 403 (`blocked`) |
 | GET / PATCH / DELETE | /posts/{postId} | Pub / Dono / Dono, quem modera a festa ou Adm | | 200, 204, 404 |
 | GET / POST | /parties/{id}/comments · /posts/{postId}/comments | Pub / Auth | lista só os de topo, com as 2 primeiras respostas; CommentRequest{text ≤ 1000, parentId?}; CommentResponse traz `mentions`; os de quem eu bloqueei vêm com `hiddenByBlock: true` | 200 / 201, 403 (`blocked`), 404 (inclusive post de quem me bloqueou), 422 |
+| GET | /comments/{commentId} | Pub | um comentário com a prévia das respostas; todo CommentResponse traz `partyId` e `postId` | 200, 404 |
 | GET | /comments/{commentId}/replies | Pub | | 200, 404 |
 | PATCH / DELETE | /comments/{commentId} | Dono / Dono, quem modera a festa ou Adm | remoção é soft; editar refaz as menções | 200, 204 |
 
@@ -331,7 +332,7 @@ Paginação: `?page=0&size=20` (máximo 100, sem `sort` livre), resposta `PageRe
 |---|---|---|---|---|
 | POST | /uploads/presign | Auth | `{purpose: AVATAR\|PARTY_IMAGE\|POST_IMAGE\|VENUE_IMAGE, contentType, sizeBytes}` → `{uploadUrl, method, headers, key, expiresAt}` | 201, 400 |
 | POST | /reports | Auth | ReportRequest{targetType: PARTY\|COMMENT\|POST\|RATING, targetId, reason, details?} | 201, 400, 404, 409 |
-| GET | /admin/reports?status=&targetType= | Adm | fila de moderação (padrão OPEN) | 200 |
+| GET | /admin/reports?status=&targetType= | Adm | fila de moderação (padrão OPEN); `content` traz o conteúdo denunciado, mesmo oculto | 200 |
 | PATCH | /admin/reports/{id} | Adm | `{action: REMOVE_CONTENT\|DISMISS, note?}` | 200, 409 |
 | GET | /admin/users?q= | Adm | | 200 |
 | PATCH | /admin/users/{id}/role · /status | Adm | `/status {enabled:false}` bane (reversível): seção 5.1, item 4 | 200, 400 |
@@ -448,7 +449,9 @@ Decisões tomadas com o dono do projeto para resolver regras que se contradiziam
 
 **PartyService / PartyLookup / OrganizerPartiesService / PartyMaintenanceService**
 - `endsAt > startsAt`, duração máxima de 72h, início no futuro (ADMIN pode criar no passado), link de ingresso em https, 1 a 5 gêneros existentes, até 10 imagens do próprio usuário, até 30 nomes no line-up.
-- **Preço:** `pricing` é obrigatório na criação. PAID exige `priceMin` e/ou `priceMax` com valor maior que zero e `priceMin <= priceMax`; FREE e UNKNOWN não aceitam valores. No PATCH, mandar só um valor mantém o outro, e mandar um valor sem `pricing` transforma a festa em PAID.
+- **Preço:** `pricing` é obrigatório na criação. PAID exige `priceMin` e/ou `priceMax` com valor maior que zero e `priceMin <= priceMax`; FREE e UNKNOWN não aceitam valores. No PATCH, mandar só um valor, sem `pricing`, mantém o outro (e transforma a festa em PAID); com `pricing: PAID` e algum valor, os dois são substituídos e o que não veio é apagado.
+- **O que dá para fazer agora** (`viewer.canMarkGoing`, `canMarkAttended`, `canRate`): calculado com `Party.acceptsGoing` e `Party.isWithinWindowAfterEnd`, para o cliente não repetir estados e prazos. As regras da conta são conferidas só na ação.
+- **Fuso:** o card (`PartySummaryResponse`) e o detalhe trazem o `timezone` da festa, no qual o cliente mostra as datas.
 - **Classificação etária:** festa manual precisa informar (não aceita `NAO_INFORMADA`).
 - **Local:** `venueId` (local cadastrado) **ou** os dados do local, nunca os dois.
 - Estados: `RASCUNHO → PUBLICADA → (ADIADA → PUBLICADA) → CANCELADA | ENCERRADA`; `SUSPENSA` enquanto o organizador está banido (volta ao status anterior quando ele é reativado); `REMOVIDA` pela moderação. Transição inválida → 409. Rascunho é excluído, não cancelado.
@@ -486,6 +489,7 @@ Decisões tomadas com o dono do projeto para resolver regras que se contradiziam
 - GOING: festa PUBLICADA antes do término, ou ADIADA. A classificação etária é salvaguarda (seção 5.1, item 1): barra com 422 `age-restricted` quem informou uma idade abaixo da exigida, o que só acontece com `app.signup.min-age` abaixo de 18.
 - ATTENDED: depois do término, até `app.attendance.attended-window` (30 dias); não vale para festa cancelada, adiada ou suspensa. Exige ter marcado "vou" **antes do início** ou uma conta com pelo menos `app.attendance.min-account-age` (3 dias); senão 422 `account-too-new`.
 - GOING existente vira ATTENDED e `going_count` diminui. Remover ATTENDED com avaliação → 409.
+- **Minhas presenças** (`when`): `upcoming` traz as que não terminaram e as adiadas, a mais próxima primeiro; `past`, as que já terminaram, a mais recente primeiro.
 - **Lista de participantes** exige login. Cada pessoa aparece conforme o seu `attendanceVisibility`: EVERYONE (qualquer usuário logado), FOLLOWERS (padrão: só quem a segue) ou NOBODY; conta privada aparece no máximo para os seguidores. Quem gere a festa (`OrganizerPolicy`) e ADMIN veem todos; contas banidas e bloqueios nos dois sentidos escondem a pessoa.
 
 **RatingService**
@@ -515,6 +519,7 @@ Decisões tomadas com o dono do projeto para resolver regras que se contradiziam
 **ReportService**
 - Alvos: festa, comentário, post e avaliação. Uma denúncia por usuário e alvo; não se denuncia o próprio conteúdo; o alvo precisa estar visível para quem denuncia (`ContentVisibilityPolicy`).
 - Comentário ou post com `app.reports.auto-hide-threshold` (5) denúncias abertas **de contas com pelo menos `app.reports.min-reporter-account-age` (7 dias)** é ocultado até a decisão. Festas e avaliações nunca são ocultadas automaticamente.
+- A fila do ADMIN traz o conteúdo denunciado (`ReportResponse.content`), com uma consulta por tipo de alvo, inclusive o que está oculto ou removido: as rotas públicas dele respondem 404.
 - A decisão fecha todas as denúncias abertas do alvo. REMOVE_CONTENT remove o comentário, o post ou a avaliação, ou **retira a festa do ar** (status REMOVIDA; avisos na seção 5.1, item 6). DISMISS restaura o que foi ocultado automaticamente, com os contadores e a atividade do feed.
 - Toda decisão entra na auditoria.
 
@@ -540,7 +545,7 @@ Decisões tomadas com o dono do projeto para resolver regras que se contradiziam
 - A limpeza diária apaga arquivos com mais de `app.storage.orphan-retention` (24h) sem referência em `users.photo_key`, `venues.image_key`, `party_images` ou `post_images`.
 
 **AccountMailer / MailDispatcher**
-- E-mails: verificação da conta, redefinição de senha, confirmação de troca de e-mail e aviso de conta bloqueada. Os links apontam para `app.mail.link-base-url` (o app web): `/verify-email`, `/reset-password` e `/confirm-email`, com `?token=`.
+- E-mails: verificação da conta, redefinição de senha, confirmação de troca de e-mail e aviso de conta bloqueada. Os links apontam para `app.mail.link-base-url` (o app web): `/verify-email`, `/reset-password` e `/confirm-email`, com `?token=`. Cada um traz também o link do app do celular (`app.mail.app-link-base-url`, padrão `findparty://`; vazio desliga) e o código solto para colar no app.
 - O envio acontece depois do commit, de forma assíncrona; uma falha de envio é registrada no log e não desfaz a operação.
 
 ---
@@ -613,13 +618,13 @@ EventProvider ← TicketmasterEventProvider ← TicketmasterClient (@HttpExchang
 
 | Tipo | Classes | Docker |
 |---|---|---|
-| Unitários de service | `AuthServiceTest`, `AccountServiceTest`, `UserTokenServiceTest`, `RefreshTokenServiceTest`, `UserServiceTest`, `AccountLifecycleServiceTest`, `CurrentUserServiceTest`, `FollowServiceTest`, `BlockServiceTest`, `PartyServiceTest`, `PartyLookupTest`, `DateRangesTest`, `AttendanceServiceTest`, `RatingServiceTest`, `CommentServiceTest`, `ReportServiceTest`, `MentionServiceTest`, `PartyUpsertServiceTest`, `MediaCleanupServiceTest` | não |
+| Unitários de service | `AuthServiceTest`, `AccountServiceTest`, `UserTokenServiceTest`, `RefreshTokenServiceTest`, `UserServiceTest`, `AccountLifecycleServiceTest`, `CurrentUserServiceTest`, `FollowServiceTest`, `BlockServiceTest`, `PartyServiceTest`, `PartyLookupTest`, `DateRangesTest`, `AttendanceServiceTest`, `RatingServiceTest`, `CommentServiceTest`, `ReportServiceTest`, `MentionServiceTest`, `PartyUpsertServiceTest`, `MediaCleanupServiceTest`, `AccountMailerTest` | não |
 | Políticas (`security/`) | `OrganizerPolicyTest`, `AccountStatePolicyTest`, `BlockPolicyTest`, `ContentModerationPolicyTest`, `ContentVisibilityPolicyTest` (a matriz abaixo) | não |
-| Demais unitários | `MentionsTest` (extração dos @username), `NotificationMapperTest`, `ActivityRecorderTest` (eventos do sistema fora do feed), `RateLimitFilterTest`, `PostgresRateLimiterTest`, `TicketmasterMapperTest`, `TicketmasterEventProviderTest` (retry com o `CoreConfig` real e cliente HTTP simulado) | não |
+| Demais unitários | `PartyWindowsTest` (estados e prazos de "vou", "fui" e avaliação), `MentionsTest` (extração dos @username), `NotificationMapperTest`, `ActivityRecorderTest` (eventos do sistema fora do feed), `RateLimitFilterTest`, `PostgresRateLimiterTest`, `TicketmasterMapperTest`, `TicketmasterEventProviderTest` (retry com o `CoreConfig` real e cliente HTTP simulado) | não |
 | Controller | `PartyControllerTest` (`@WebMvcTest` com a cadeia de segurança) | não |
 | Contexto | `ContextSmokeTest`: sobe a aplicação inteira com H2 só como conexão (beans, segurança, JPA, JPQL, OpenAPI, proxy do provider) | não |
 | Arquitetura | `ArchitectureTest` (ArchUnit) | não |
-| Integração | base `AbstractIntegrationTest`; `AuthFlowIntegrationTest`, `PartyFlowIntegrationTest`, `PolicyRulesIntegrationTest`, `AgeRatingIntegrationTest` (`app.signup.min-age=16`), `SyncIdempotencyIntegrationTest`, `RateLimitRepositoryIntegrationTest` (PostGIS via Testcontainers) | **sim** |
+| Integração | base `AbstractIntegrationTest`; `AuthFlowIntegrationTest`, `PartyFlowIntegrationTest`, `PolicyRulesIntegrationTest`, `ClientStateIntegrationTest` (o que a API informa para o cliente mostrar o botão certo), `AgeRatingIntegrationTest` (`app.signup.min-age=16`), `SyncIdempotencyIntegrationTest`, `RateLimitRepositoryIntegrationTest` (PostGIS via Testcontainers) | **sim** |
 
 Comandos: `./mvnw verify` roda tudo; `./mvnw test "-Dtest=!*IntegrationTest" "-Dsurefire.failIfNoSpecifiedTests=false"` roda só o que não precisa de Docker.
 
@@ -664,7 +669,7 @@ Comandos: `./mvnw verify` roda tudo; `./mvnw test "-Dtest=!*IntegrationTest" "-D
 | 12. Políticas e contas privadas | regras de permissão e visibilidade centralizadas em `security/`, as 8 decisões da seção 5.1, status SUSPENSA, banimento reversível, exclusão completa da conta, contas privadas com pedidos para seguir | feito |
 | 13. Menções e bloqueio entre usuários comuns | `@username` em comentários e posts com notificação, bloqueio restrito ao papel USER, perfis invisíveis nos dois sentidos entre quem se bloqueou | feito |
 
-**Validação (29/12/2026, JDK 25, Maven 3.10.0, Docker):** os **510 testes sem Docker passam** (234 deles são os casos da matriz de visibilidade). Os **23 testes de integração** também passam, rodados pela primeira vez contra um PostGIS real. A aplicação também subiu com banco real e foi usada pelo app mobile (cadastro, busca, interações, posts com foto, denúncias, organizador e moderação).
+**Validação (02/01/2027, JDK 25, Maven 3.10.0, Docker):** os **517 testes sem Docker passam** (234 deles são os casos da matriz de visibilidade). Os **30 testes de integração** também passam contra um PostGIS real (rodados pela primeira vez em 29/12/2026). A aplicação também subiu com banco real e foi usada pelo app mobile (cadastro, busca, interações, posts com foto, denúncias, organizador e moderação).
 
 O que essa primeira execução revelou:
 - a V11 não aplicava em banco nenhum: `NAO_INFORMADA` não cabia no `VARCHAR(10)` de `parties.age_rating` (corrigido);

@@ -38,6 +38,7 @@ import com.findparty.api.service.user.EmailVerificationPolicy;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -135,6 +136,17 @@ public class CommentService {
         Post post = postService.requireVisible(postId, viewer.user());
         return withReplyPreview(comments.findTopLevelByPost(post.getId(), viewer.seesBanned(),
                 viewer.blockFilterId(), pageable), viewer);
+    }
+
+    /** Abre a conversa a partir de um aviso ou de uma denúncia, sem procurar o comentário na lista. */
+    @Transactional(readOnly = true)
+    public CommentResponse get(UUID commentId, @Nullable AuthenticatedUser viewerPrincipal) {
+        Viewer viewer = viewer(viewerPrincipal);
+        Comment comment = requireVisible(commentId, viewer);
+        if (comment.getPost() != null && !visibility.canSeePost(comment.getPost(), viewer)) {
+            throw new NotFoundException("Comentário");
+        }
+        return withReplyPreview(new PageImpl<>(List.of(comment)), viewer).content().getFirst();
     }
 
     @Transactional(readOnly = true)

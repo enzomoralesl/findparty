@@ -1,8 +1,5 @@
 package com.findparty.api.service.follow;
 
-import java.util.List;
-import java.util.Set;
-
 import com.findparty.api.dto.response.common.PageResponse;
 import com.findparty.api.dto.response.user.FollowResponse;
 import com.findparty.api.dto.response.user.FollowStatus;
@@ -140,7 +137,7 @@ public class FollowService {
         User viewer = currentUser.optional(viewerPrincipal).orElse(null);
         User user = userService.requireVisibleByUsername(username, viewer);
         visibility.requireCanSeeProfileLists(user, viewer);
-        return withFollowedByMe(follows.findFollowers(user.getId(), visibility.viewerOf(viewer).blockFilterId(),
+        return userService.withFollowStatus(follows.findFollowers(user.getId(), visibility.viewerOf(viewer).blockFilterId(),
                 pageable), viewer);
     }
 
@@ -150,17 +147,7 @@ public class FollowService {
         User viewer = currentUser.optional(viewerPrincipal).orElse(null);
         User user = userService.requireVisibleByUsername(username, viewer);
         visibility.requireCanSeeProfileLists(user, viewer);
-        return withFollowedByMe(follows.findFollowing(user.getId(), visibility.viewerOf(viewer).blockFilterId(),
+        return userService.withFollowStatus(follows.findFollowing(user.getId(), visibility.viewerOf(viewer).blockFilterId(),
                 pageable), viewer);
-    }
-
-    /** Preenche followedByMe da página inteira com uma só consulta. Uso interno de outros services. */
-    public PageResponse<UserSummary> withFollowedByMe(Page<User> page, @Nullable User viewer) {
-        if (viewer == null || page.isEmpty()) {
-            return PageResponse.of(page, u -> userMapper.toSummary(u));
-        }
-        List<Long> ids = page.getContent().stream().map(User::getId).toList();
-        Set<Long> followed = follows.findFolloweeIdsAmong(viewer.getId(), ids);
-        return PageResponse.of(page, u -> userMapper.toSummary(u, followed.contains(u.getId())));
     }
 }

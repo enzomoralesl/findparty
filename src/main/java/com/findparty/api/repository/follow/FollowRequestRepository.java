@@ -1,5 +1,8 @@
 package com.findparty.api.repository.follow;
 
+import java.util.Collection;
+import java.util.Set;
+
 import com.findparty.api.model.follow.FollowRequest;
 import com.findparty.api.model.user.User;
 import org.springframework.data.domain.Page;
@@ -38,6 +41,11 @@ public interface FollowRequestRepository extends JpaRepository<FollowRequest, Lo
     int deleteAllInvolving(@Param("userId") Long userId);
 
     boolean existsByRequesterIdAndTargetId(Long requesterId, Long targetId);
+
+    /** Dentre {@code candidateIds}, a quem o usuário pediu para seguir e ainda espera resposta. */
+    @Query("select r.target.id from FollowRequest r where r.requester.id = :requesterId and r.target.id in :candidateIds")
+    Set<Long> findTargetIdsAmong(@Param("requesterId") Long requesterId,
+                                 @Param("candidateIds") Collection<Long> candidateIds);
 
     /** Pedidos recebidos, mais antigos primeiro, só de contas ativas. */
     @Query(value = """

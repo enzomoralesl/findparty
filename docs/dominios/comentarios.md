@@ -22,6 +22,7 @@ Tabela `comments` com `CHECK` de exatamente um alvo (festa ou post).
 |---|---|---|---|
 | GET | `/parties/{id}/comments` · `/posts/{postId}/comments` | Pub | Só os de topo, cada um com as 2 primeiras respostas |
 | POST | `/parties/{id}/comments` · `/posts/{postId}/comments` | Auth | 201; 403 `blocked`; 404; 422 |
+| GET | `/comments/{commentId}` | Pub | O comentário, com a prévia das respostas, `partyId` e `postId` (só em comentário de post); 404 se a festa, o post ou o autor não estiver visível |
 | GET | `/comments/{commentId}/replies` | Pub | Page das respostas |
 | PATCH | `/comments/{commentId}` | Autor | 200; 409 `comment-deleted` |
 | DELETE | `/comments/{commentId}` | Autor, quem modera a festa ou Adm | 204 (idempotente) |

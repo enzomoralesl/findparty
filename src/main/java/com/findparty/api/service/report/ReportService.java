@@ -5,12 +5,15 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import com.findparty.api.config.AppProperties;
 import com.findparty.api.dto.request.report.ReportDecisionRequest;
 import com.findparty.api.dto.request.report.ReportRequest;
 import com.findparty.api.dto.response.common.PageResponse;
+import com.findparty.api.dto.response.report.ReportResponse.ReportedContent;
 import com.findparty.api.dto.response.report.ReportResponse;
 import com.findparty.api.exception.BadRequestException;
 import com.findparty.api.exception.ConflictException;
@@ -137,7 +140,9 @@ public class ReportService {
                 openCounts.put((UUID) row[0], ((Number) row[1]).longValue());
             }
         }
-        return PageResponse.of(page, r -> mapper.toAdminView(r, openCounts.getOrDefault(r.getTargetPublicId(), 0L)));
+        Map<UUID, ReportedContent> contents = contentsOf(page.getContent());
+        return PageResponse.of(page, r -> mapper.toAdminView(r, openCounts.getOrDefault(r.getTargetPublicId(), 0L),
+                contents.get(r.getTargetPublicId())));
     }
 
     @Transactional
@@ -165,7 +170,28 @@ public class ReportService {
         int closed = reports.closeAllForTarget(type, targetId, newStatus, admin, note, clock.instant());
         log.info("Moderação: {} {} → {} ({} denúncias fechadas por {})", type, targetId, newStatus, closed, admin.getId());
         Report reloaded = reports.findById(reportId).orElseThrow(() -> new NotFoundException("Denúncia"));
-        return mapper.toAdminView(reloaded, 0L);
+        return mapper.toAdminView(reloaded, 0L, contentsOf(List.of(reloaded)).get(targetId));
+    }
+
+    /**
+     * O conteúdo denunciado, com uma consulta por tipo. Inclui o que está oculto ou removido: quem modera precisa
+     * ler o que vai julgar, e as rotas públicas desse conteúdo respondem 404.
+     */
+    private Map<UUID, ReportedContent> contentsOf(List<Report> page) {
+        Map<ReportTargetType, Set<UUID>> ids = page.stream().collect(Collectors.groupingBy(Report::getTargetType,
+                Collectors.mapping(Report::getTargetPublicId, Collectors.toSet())));
+        Map<UUID, ReportedContent> contents = new HashMap<>();
+        ids.forEach((type, targets) -> {
+            switch (type) {
+                case PARTY -> partyLookup.findAll(targets).forEach(p -> contents.put(p.getPublicId(), mapper.toContent(p)));
+                case COMMENT -> comments.findByPublicIdIn(targets)
+                        .forEach(c -> contents.put(c.getPublicId(), mapper.toContent(c)));
+                case POST -> posts.findByPublicIdIn(targets).forEach(p -> contents.put(p.getPublicId(), mapper.toContent(p)));
+                case RATING -> ratings.findByPublicIdIn(targets)
+                        .forEach(r -> contents.put(r.getPublicId(), mapper.toContent(r)));
+            }
+        });
+        return contents;
     }
 
     /**

@@ -34,7 +34,7 @@ minúsculo e sem acento) é refeito em código (`Party.refreshSearchText`) a cad
 | GET | `/parties` | Pub | Busca; ver "Busca" abaixo |
 | GET | `/parties/today` · `/this-weekend` | Pub | Exigem `city`, `lat`/`lng` ou a área do mapa (400 `location-required`) |
 | GET | `/parties/trending` | Pub | Por `trending_score`, só festas com pontuação |
-| GET | `/parties/{id}` | Pub | `PartyResponse`; com login traz `viewer{liked, favorited, attendance, myRating, canEdit}` |
+| GET | `/parties/{id}` | Pub | `PartyResponse`; com login traz `viewer{liked, favorited, attendance, myRating, myRatingText, canEdit, canMarkGoing, canMarkAttended, canRate}` |
 | GET | `/parties/{id}/series` | Pub | Datas da série (publicadas, adiadas, encerradas, canceladas) |
 | POST | `/parties` | Org | 201 + Location |
 | PATCH | `/parties/{id}` | Dono/Adm | Campos nulos são ignorados |
@@ -94,7 +94,13 @@ Qualquer status pode ir para REMOVIDA por decisão de denúncia. Transição inv
 - Local: `venueId` **ou** `venueName` + `city` + `latitude` + `longitude`, nunca os dois (400 `venue-conflict`).
 - Preço (`pricing` obrigatório): PAID exige `priceMin` e/ou `priceMax`, com o maior valor acima de zero e
   `min <= max`; FREE e UNKNOWN não aceitam valores. No PATCH, mandar um valor sem `pricing` transforma a festa
-  em PAID, e mandar só um valor mantém o outro. Moeda padrão BRL.
+  em PAID, e mandar só um valor (sem `pricing`) mantém o outro; com `pricing: PAID` e algum valor, os dois são
+  substituídos e o que não veio é apagado. Moeda padrão BRL.
+- `ticketUrl` vazio no PATCH apaga o link.
+- `viewer.canMarkGoing`, `canMarkAttended` e `canRate` dizem o que o estado e os prazos da festa permitem agora
+  (`Party.acceptsGoing` e `isWithinWindowAfterEnd`), para o cliente não repetir as regras. Regras da conta (idade,
+  conta nova, e-mail não verificado) continuam sendo conferidas só na ação.
+- `PartySummaryResponse` traz o `timezone` da festa: o cliente mostra a data no fuso dela, não no do aparelho.
 - Classificação etária obrigatória em festa manual (não aceita NAO_INFORMADA).
 - 1 a 5 gêneros existentes, até 10 imagens do próprio usuário com upload concluído, até 30 nomes no line-up
   (sem repetição), link de ingresso em https.

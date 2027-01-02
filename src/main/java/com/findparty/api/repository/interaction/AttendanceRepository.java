@@ -1,5 +1,7 @@
 package com.findparty.api.repository.interaction;
 
+import java.time.Instant;
+import java.util.Collection;
 import java.util.Optional;
 
 import com.findparty.api.model.interaction.Attendance;
@@ -16,15 +18,38 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long> {
 
     Optional<Attendance> findByUserIdAndPartyId(Long userId, Long partyId);
 
-    /** Presenças do usuário, sem as de festas retiradas do ar pela moderação. */
+    /** Presenças do usuário. As três listagens deixam de fora as festas retiradas do ar pela moderação. */
     @EntityGraph(attributePaths = "party")
-    @Query("select a from Attendance a where a.user.id = :userId and a.status = :status and a.party.status <> REMOVIDA")
-    Page<Attendance> findByUserIdAndStatus(@Param("userId") Long userId, @Param("status") AttendanceStatus status,
-                                           Pageable pageable);
+    @Query("""
+            select a from Attendance a
+            where a.user.id = :userId and a.status in :statuses and a.party.status <> REMOVIDA
+            order by a.createdAt desc
+            """)
+    Page<Attendance> findAllForUser(@Param("userId") Long userId,
+                                    @Param("statuses") Collection<AttendanceStatus> statuses, Pageable pageable);
+
+    /** As que ainda vão acontecer, a mais próxima primeiro. Festa adiada conta, mesmo com a data original no passado. */
+    @EntityGraph(attributePaths = "party")
+    @Query("""
+            select a from Attendance a
+            where a.user.id = :userId and a.status in :statuses and a.party.status <> REMOVIDA
+              and (a.party.endsAt >= :now or a.party.status = ADIADA)
+            order by a.party.startsAt asc, a.id asc
+            """)
+    Page<Attendance> findUpcoming(@Param("userId") Long userId,
+                                  @Param("statuses") Collection<AttendanceStatus> statuses,
+                                  @Param("now") Instant now, Pageable pageable);
 
     @EntityGraph(attributePaths = "party")
-    @Query("select a from Attendance a where a.user.id = :userId and a.party.status <> REMOVIDA")
-    Page<Attendance> findByUserId(@Param("userId") Long userId, Pageable pageable);
+    @Query("""
+            select a from Attendance a
+            where a.user.id = :userId and a.status in :statuses and a.party.status <> REMOVIDA
+              and a.party.endsAt < :now and a.party.status <> ADIADA
+            order by a.party.startsAt desc, a.id desc
+            """)
+    Page<Attendance> findPast(@Param("userId") Long userId,
+                              @Param("statuses") Collection<AttendanceStatus> statuses,
+                              @Param("now") Instant now, Pageable pageable);
 
     /**
      * Participantes que o visitante pode ver, priorizando quem ele segue. Cada usuário escolhe quem vê a sua
